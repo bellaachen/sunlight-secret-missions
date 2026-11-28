@@ -1,6 +1,6 @@
 /* =========================================================
  * 選貓＋取名（遊戲開始前的 DOM 畫面）
- * - 第一次玩：選貓 → 取名 → 完成 → 開始第一關
+ * - 第一次玩：選貓 → 取名 → 完成 → 選關卡（src/LevelSelect.js）
  * - 之後打開直接進遊戲；網址加 ?pick=1 或按右上「換貓・改名」可以重選
  * - 結果存在 localStorage 'ssm_cat'：{ id, name }
  * - 遊戲讀 window.SSM_CAT 決定要載哪隻貓的圖、文字裡用什麼名字
@@ -27,7 +27,7 @@ function ssmCurrentCat() {
 function ssmCatName() { return ssmCurrentCat().name; }
 
 const CatSelect = {
-  /** 需要選貓就顯示畫面，玩家按「開始第一關」後 resolve；不需要就直接 resolve */
+  /** 需要選貓就顯示畫面，玩家按「選擇關卡」後 resolve；不需要就直接 resolve */
   run() {
     const qs = new URLSearchParams(location.search);
     let saved = null;
@@ -98,8 +98,8 @@ const CatSelect = {
           </div>
           <div class="ssm-done-shade"></div>
           <div class="ssm-done-bottom">
-            <p>第一個任務：趁主人睡著，偷偷睡到他的腳邊。</p>
-            <button type="button" class="ssm-btn ssm-btn-light" data-act="start">開始第一關</button>
+            <p>接下來選一個房間，開始今天的秘密任務。</p>
+            <button type="button" class="ssm-btn ssm-btn-light" data-act="start">選擇關卡</button>
           </div>
         </section>
       </div>`;

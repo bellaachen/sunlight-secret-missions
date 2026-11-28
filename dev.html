@@ -116,7 +116,7 @@
       </ul>
     </div>
   </div>
-  <footer>Bella Chen 2026/11/10</footer>
+  <footer>Bella Chen 2026/11/28</footer>
 </main>
 
 <script>window.SUNLIGHT_TOUCH = 'auto';   // 測試站：手機自動切到「點哪走哪」；電腦加 ?touch=1 用滑鼠測</script>
@@ -142,12 +142,15 @@
 <script src="src/Interactables.js"></script>
 <script src="src/BedroomScene.js"></script>
 <script src="src/CatSelect.js"></script>
+<script src="src/LevelSelect.js"></script>
 <script src="src/OwnerTest.js"></script>
 <script>
   (async () => {
     try { await document.fonts.load('16px "Zen Maru Gothic"'); } catch (e) {}
     // 選貓＋取名：第一次玩才會出現（?pick=1 或右上「換貓・改名」可以重選）
     if (typeof CatSelect !== 'undefined') await CatSelect.run();
+    // 選關卡：每次打開都會出現（?nolevel=1 直接進遊戲）；目前只有「臥室・夜晚」能玩
+    if (typeof LevelSelect !== 'undefined') { window.SSM_LEVEL = await LevelSelect.run(); LevelSelect.addBackButton(); }
     // 手機直拿（或電腦加 ?portrait=1）：畫布改成直的，寬 941、高照螢幕比例
     const qs = new URLSearchParams(location.search);
     const coarse = window.matchMedia && matchMedia('(pointer: coarse)').matches;
