@@ -118,6 +118,7 @@
 <!--INLINE_ASSETS-->
 <script src="assets/sunlight_inline.js"></script>
 <script src="assets/bedroom/bedroom_inline.js"></script>
+<script src="assets/owner_v6/owner_v6_inline.js"></script>   <!-- 夜晚床上的主人 v6：羽絨被、照近景頭像重畫 -->
 <script src="assets/owner_v5/owner_v5_inline.js"></script>
 <script src="assets/interact/interact_inline.js"></script>
 <!--/INLINE_ASSETS-->
@@ -130,9 +131,14 @@
 <script src="src/TapNav.js"></script>
 <script src="src/Interactables.js"></script>
 <script src="src/BedroomScene.js"></script>
+<script src="src/CatSelect.js"></script>
+<script src="src/LevelSelect.js"></script>
 <script>
   (async () => {
     try { await document.fonts.load('16px "Zen Maru Gothic"'); } catch (e) {}
+    // 選貓＋取名（第一次玩）→ 選關卡（每次）
+    if (typeof CatSelect !== 'undefined') await CatSelect.run();
+    if (typeof LevelSelect !== 'undefined') { window.SSM_LEVEL = await LevelSelect.run(); LevelSelect.addBackButton(); }
     // 手機直拿：畫布改成直的，寬 941、高照螢幕比例（跟開發版同一套）
     const qs = new URLSearchParams(location.search);
     const coarse = window.matchMedia && matchMedia('(pointer: coarse)').matches;
