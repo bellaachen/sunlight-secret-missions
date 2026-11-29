@@ -293,6 +293,8 @@ class BedroomScene extends Phaser.Scene {
     // 深度 0.5／0.51：在臥室背景之上、阿光與腳邊標記之下。B 疊在 A 上面，用透明度做兩幀之間的交叉淡化
     this.ownerA = this.add.image(M.x, M.y, 'oscene_sleeping', 0).setOrigin(0).setDepth(0.5);
     this.ownerB = this.add.image(M.x, M.y, 'oscene_sleeping', 1).setOrigin(0).setDepth(0.51).setAlpha(0);
+    // 高解析度主人圖（hi 倍）：縮回房間座標大小，鏡頭放大時才不會糊
+    if (M.hi) { this.ownerA.setScale(1 / M.hi); this.ownerB.setScale(1 / M.hi); }
     this.sceneState = 'sleeping'; this.sceneT = 0;
     this.owner.on('state', st => {
       // Peek 只有近景會瞇眼；全景維持熟睡

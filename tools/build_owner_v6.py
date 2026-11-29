@@ -20,6 +20,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 REF, SRC, OUT = "references/owner_v6/", "references/owner_v6/frames/", "assets/owner_v6/"
 SETS = {"sleeping": 2, "restless": 4, "awake": 6}
+HI = 2                                         # 輸出解析度倍數：手機直拿時鏡頭會放大房間，主人圖用 2 倍才不會糊（遊戲裡 setScale(1/HI)）
 meta = json.load(open("assets/bedroom/owner_scene.json"))
 FW, TOP, COLS, OX, OY = meta["frameWidth"], meta["frameHeight"], meta["columns"], meta["x"], meta["y"]
 HEAD_BOX = (290, 0, FW, 205)                   # 表情／手會動的範圍（frame 座標）
@@ -56,6 +57,8 @@ duv = cv2.warpAffine(cv2.imread(REF + "duvet_base.png"), np.array(D["M"], np.flo
                      flags=cv2.INTER_LANCZOS4, borderMode=cv2.BORDER_REPLICATE)
 base = np.asarray(Image.fromarray(cv2.cvtColor(duv, cv2.COLOR_BGR2RGB)).resize((FW, FH), Image.LANCZOS), dtype=np.float32) / 255
 
+base_hi = np.asarray(Image.fromarray(cv2.cvtColor(duv, cv2.COLOR_BGR2RGB)).resize((FW * HI, FH * HI), Image.LANCZOS), dtype=np.float32) / 255
+up = lambda a: cv2.resize(a, (FW * HI, a.shape[0] * HI), interpolation=cv2.INTER_LINEAR)
 ref = load_frame("sleeping_00")                # 顏色基準（你選定的栗棕色）
 x0, y0, x1, y1 = HEAD_BOX
 hb = (slice(y0, y1), slice(x0, x1))
@@ -101,10 +104,13 @@ os.makedirs(OUT, exist_ok=True)
 sheets = {}
 for s, n in SETS.items():
     rows = (n + COLS - 1) // COLS
-    sheet = Image.new("RGBA", (FW * COLS, FH * rows), (0, 0, 0, 0))
+    sheet = Image.new("RGBA", (FW * HI * COLS, FH * HI * rows), (0, 0, 0, 0))
     for i in range(n):
         fr = load_frame(f"{s}_{i:02d}")
-        fr = np.clip(F(fr) @ fit(fr[hb][gsel], base[hb][gsel]), 0, 1)   # 顏色對齊底圖
+        Wc = fit(fr[hb][gsel], base[hb][gsel])
+        fr = np.clip(F(fr) @ Wc, 0, 1)   # 顏色對齊底圖
+        fr_hi = np.asarray(Image.open(SRC + f"{s}_{i:02d}.png").convert("RGB").resize((FW * HI, TOP * HI), Image.LANCZOS), dtype=np.float32) / 255
+        fr_hi = np.clip(F(fr_hi) @ Wc, 0, 1)
         moved = np.zeros((FH, FW), np.uint8)
         r0 = np.clip(F(ref) @ fit(ref[hb][gsel], base[hb][gsel]), 0, 1)
         d = (np.abs(fr - r0).max(-1) > DIFF_T)
@@ -117,16 +123,16 @@ for s, n in SETS.items():
         moved &= region
         moved = cv2.morphologyEx(moved, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
         moved = cv2.dilate(moved, np.ones((9, 9), np.uint8))
-        m = feather(moved, 3)[..., None]
-        full = base.copy(); full[:TOP] = fr
-        comp = base * (1 - m) + full * m
-        rgba = np.concatenate([comp, alpha], -1)
-        sheet.paste(Image.fromarray((rgba * 255 + .5).astype(np.uint8), "RGBA"), ((i % COLS) * FW, (i // COLS) * FH))
+        m = up(feather(moved, 3))[..., None]
+        full = base_hi.copy(); full[:TOP * HI] = fr_hi
+        comp = base_hi * (1 - m) + full * m
+        rgba = np.concatenate([comp, up(alpha[..., 0])[..., None]], -1)
+        sheet.paste(Image.fromarray((np.clip(rgba, 0, 1) * 255 + .5).astype(np.uint8), "RGBA"), ((i % COLS) * FW * HI, (i // COLS) * FH * HI))
     p = OUT + f"owner_scene_{s}.webp"
     sheet.save(p, quality=90, method=6)
     sheets[s] = p
 
-m = dict(meta); m["frames"] = dict(SETS); m["frameHeight"] = FH
+m = dict(meta); m["frames"] = dict(SETS); m["frameHeight"] = FH; m["hi"] = HI
 m["_note"] = "v6：照近景頭像重畫、羽絨被（references/owner_v6），tools/build_owner_v6.py 產生"
 json.dump(m, open(OUT + "owner_scene.json", "w"), ensure_ascii=False, indent=1)
 b64 = lambda p: "data:image/webp;base64," + base64.b64encode(open(p, "rb").read()).decode()
@@ -135,7 +141,7 @@ js = ("// 由 tools/build_owner_v6.py 產生，勿手動編輯\n"
       "(function(){var B=window.SUNLIGHT_BEDROOM_INLINE;if(!B)return;var S=" +
       json.dumps({k: b64(v) for k, v in sheets.items()}, separators=(",", ":")) + ";\n"
       "for(var k in S)B.images['owner_scene_'+k]=S[k];B.ownerScene.frames=" + json.dumps(SETS) +
-      ";B.ownerScene.frameHeight=" + str(FH) + ";\n"
+      ";B.ownerScene.frameWidth=" + str(FW * HI) + ";B.ownerScene.frameHeight=" + str(FH * HI) + ";B.ownerScene.hi=" + str(HI) + ";\n"
       "var o=B.config.ownerScene=B.config.ownerScene||{};o.restlessFps=2;o.awakeFps=2.2;o.use={};window.SUNLIGHT_OWNER_V6=true;})();\n")
 open(OUT + "owner_v6_inline.js", "w").write(js)
 print("ok", {k: os.path.getsize(v) // 1024 for k, v in sheets.items()}, "KB")
