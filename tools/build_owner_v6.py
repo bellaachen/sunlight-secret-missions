@@ -4,8 +4,8 @@
   references/owner_v6/duvet_base.json  它對齊到主人圖層（3 倍大小 1859×1155）的仿射轉換
   references/owner_v6/frames/*.png     GPT 產的各格（1859×846，= 619×282 的 3 倍，舊的薄被）
 處理：
- 1. 底圖縮成 619×385（主人圖層大小），頭部顏色對齊 frames/sleeping_00（GPT 每張髮色會飄）
- 2. 每一格縮成 619×282、顏色對齊 sleeping_00，只取「和 sleeping_00 不一樣的地方」（眼睛、嘴巴、手）
+ 1. 底圖縮成 619×385（主人圖層大小），不調色
+ 2. 每一格縮成 619×282、顏色對齊底圖（GPT 每張髮色會飄），只取「和 sleeping_00 不一樣的地方」（眼睛、嘴巴、手）
     羽化後貼到底圖上 → 被子用羽絨被，表情和動作用各格的
  3. 上半部整塊不透明（床頭板、抽屜櫃位置和背景一致，左邊抽屜櫃用背景的）；
     下半部只留羽絨被本身（GrabCut 抓範圍），床墊側面、木頭床架和地板用房間背景
@@ -27,6 +27,8 @@ DRAWERS = [(0, 0), (158, 0), (158, 160), (0, 178)]   # 左邊書桌抽屜櫃：�
 WALL = [(150, 0), (372, 0), (372, 32), (320, 48), (270, 60), (220, 70), (150, 86)]   # 床頭板左邊的牆：用房間背景（GPT 的牆色略不同）
 SPLIT = 198                                    # 這條線以上整塊用新圖，以下只留被子（中間 12px 漸變）
 DIFF_T = 0.07                                  # 各格和 sleeping_00 差多少才算「有動」
+FACE = [(410, 45), (580, 45), (580, 195), (410, 195)]   # 臉和手：大部分格只換這塊（頭髮尾端、床單不換，避免舊圖的床單冒出來）
+WHOLE_GIRL = {"restless_02"}                                # 頭整個往枕頭埋的格，才換整個她
 GIRL = [(270, 100), (325, 30), (400, 2), (565, 2), (575, 120), (560, 175), (480, 200), (380, 200), (330, 150)]  # 她（頭髮、臉、手臂）的範圍：有動的地方只取這裡面，被子不換
 
 
@@ -57,14 +59,9 @@ base = np.asarray(Image.fromarray(cv2.cvtColor(duv, cv2.COLOR_BGR2RGB)).resize((
 ref = load_frame("sleeping_00")                # 顏色基準（你選定的栗棕色）
 x0, y0, x1, y1 = HEAD_BOX
 hb = (slice(y0, y1), slice(x0, x1))
-# 只調她本人（頭髮、臉、手臂）的顏色，被子、枕頭、牆不動 → 不會出現一塊長方形的色差
+# 底圖（羽絨被那張）一律不調色，反過來把每一格的顏色對齊到底圖 → 不會出現色塊
 gm = Image.new("L", (FW, FH), 0); ImageDraw.Draw(gm).polygon(GIRL, fill=255); girl = np.asarray(gm, dtype=np.uint8)
-hsv0 = cv2.cvtColor((base * 255).astype(np.uint8), cv2.COLOR_RGB2HSV).astype(np.float32)
-not_bedding = ~((hsv0[..., 1] < 70) & (hsv0[..., 2] > 200))          # 奶油色被子／枕頭／睡衣亮部不調
-fix = feather(((girl > 0) & not_bedding).astype(np.uint8) * 255, 3)[..., None]
 gsel = (girl > 0)[y0:y1, x0:x1]
-W_base = fit(base[hb][gsel], ref[hb][gsel])
-base = base * (1 - fix) + np.clip(F(base) @ W_base, 0, 1) * fix
 
 # ---- 透明度：上半整塊（扣掉抽屜櫃），下半只留被子 ----
 km = Image.new("L", (FW, FH), 255); kd = ImageDraw.Draw(km)
@@ -90,9 +87,16 @@ bl = cv2.resize(bl, (FW, FH), interpolation=cv2.INTER_AREA)
 blanket = feather(bl, 1.2)
 t = np.clip((np.arange(FH) - SPLIT) / 12, 0, 1)[:, None]
 girl_soft = feather(girl, 2)
-alpha = np.maximum(np.maximum(top_keep * (1 - t) + np.minimum(top_keep, blanket) * t, blanket), girl_soft)[..., None]   # 被子整塊都留（不被抽屜櫃那塊切掉）
+# 床頭板：GPT 畫的木頭比房間背景鮮豔，頭髮之間露出來的木頭改用房間背景（木頭＝很飽和、很亮的橘色，頭髮比較暗）
+hsv_b = cv2.cvtColor((base * 255).astype(np.uint8), cv2.COLOR_RGB2HSV)
+wood = ((hsv_b[..., 1] >= 205) & (hsv_b[..., 2] >= 200) & (hsv_b[..., 0] >= 8) & (hsv_b[..., 0] <= 17)).astype(np.uint8)
+wood[200:, :] = 0; wood[:, :330] = 0
+wood = cv2.morphologyEx(wood, cv2.MORPH_OPEN, np.ones((2, 2), np.uint8))
+wood_soft = feather(wood * 255, 0.8)
+alpha = (np.maximum(np.maximum(top_keep * (1 - t) + np.minimum(top_keep, blanket) * t, blanket), girl_soft) * (1 - wood_soft))[..., None]   # 被子整塊都留（不被抽屜櫃那塊切掉）
 
 # ---- 各格 ----
+fm = Image.new("L", (FW, FH), 0); ImageDraw.Draw(fm).polygon(FACE, fill=255); face = np.asarray(fm, dtype=np.uint8)
 os.makedirs(OUT, exist_ok=True)
 sheets = {}
 for s, n in SETS.items():
@@ -100,12 +104,17 @@ for s, n in SETS.items():
     sheet = Image.new("RGBA", (FW * COLS, FH * rows), (0, 0, 0, 0))
     for i in range(n):
         fr = load_frame(f"{s}_{i:02d}")
-        fr = np.clip(F(fr) @ fit(fr[hb], ref[hb]), 0, 1)
+        fr = np.clip(F(fr) @ fit(fr[hb][gsel], base[hb][gsel]), 0, 1)   # 顏色對齊底圖
         moved = np.zeros((FH, FW), np.uint8)
-        d = (np.abs(fr - ref).max(-1) > DIFF_T)
+        r0 = np.clip(F(ref) @ fit(ref[hb][gsel], base[hb][gsel]), 0, 1)
+        d = (np.abs(fr - r0).max(-1) > DIFF_T)
         d[:, :x0] = False; d[y1:TOP, :] = False
+        # 兩邊都是被子／床單那種淡色（低彩度）的地方不換 → 舊圖的薄被、床單不會在羽絨被上冒出灰色一塊
+        sat = lambda im: cv2.cvtColor((im[:TOP] * 255).astype(np.uint8), cv2.COLOR_RGB2HSV)[..., 1]
+        d &= ~((sat(fr) < 60) & (sat(base) < 60))
         moved[:TOP] = d * 255
-        moved &= girl
+        region = girl if f"{s}_{i:02d}" in WHOLE_GIRL else face
+        moved &= region
         moved = cv2.morphologyEx(moved, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
         moved = cv2.dilate(moved, np.ones((9, 9), np.uint8))
         m = feather(moved, 3)[..., None]
