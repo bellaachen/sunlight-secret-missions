@@ -1,0 +1,13 @@
+{
+ "x": 873,
+ "y": 325,
+ "frameWidth": 619,
+ "frameHeight": 282,
+ "columns": 2,
+ "frames": {
+  "sleeping": 2,
+  "restless": 4,
+  "awake": 6
+ },
+ "_note": "v6：照近景頭像重畫（references/owner_v6），tools/build_owner_v6.py 產生"
+}
