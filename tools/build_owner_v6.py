@@ -83,7 +83,7 @@ bl = np.zeros_like(bl); cv2.drawContours(bl, [max(cs, key=cv2.contourArea)], -1,
 bl = cv2.resize(bl, (FW, FH), interpolation=cv2.INTER_AREA)
 blanket = feather(bl, 1.2)
 t = np.clip((np.arange(FH) - SPLIT) / 12, 0, 1)[:, None]
-alpha = (top_keep * (1 - t) + np.minimum(top_keep, blanket) * t)[..., None]
+alpha = np.maximum(top_keep * (1 - t) + np.minimum(top_keep, blanket) * t, blanket)[..., None]   # 被子整塊都留（不被抽屜櫃那塊切掉）
 
 # ---- 各格 ----
 gm = Image.new("L", (FW, FH), 0); ImageDraw.Draw(gm).polygon(GIRL, fill=255); girl = np.asarray(gm, dtype=np.uint8)
