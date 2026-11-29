@@ -289,7 +289,7 @@ class BedroomScene extends Phaser.Scene {
         this.textures.addSpriteSheet('oscene_' + k, this.textures.get('oscene_src_' + k).getSourceImage(), { frameWidth: M.frameWidth, frameHeight: M.frameHeight });
     });
     const os = this.cfg.ownerScene || {};
-    this.sceneOpt = { restlessFps: os.restlessFps || 3, awakeFps: os.awakeFps || 4, crossfade: os.crossfade !== false, use: os.use || {} };
+    this.sceneOpt = { restlessFps: os.restlessFps || 3, awakeFps: os.awakeFps || 4, crossfade: os.crossfade !== false, fade: os.fade || 0.3, use: os.use || {} };
     // 深度 0.5／0.51：在臥室背景之上、阿光與腳邊標記之下。B 疊在 A 上面，用透明度做兩幀之間的交叉淡化
     this.ownerA = this.add.image(M.x, M.y, 'oscene_sleeping', 0).setOrigin(0).setDepth(0.5);
     this.ownerB = this.add.image(M.x, M.y, 'oscene_sleeping', 1).setOrigin(0).setDepth(0.51).setAlpha(0);
@@ -326,7 +326,9 @@ class BedroomScene extends Phaser.Scene {
       const f = Math.min(n - 1, this.sceneT / 1000 * fps), i = Math.floor(f);
       A.setTexture(...seq[i]);
       // 翻身／驚醒也做淡化，減少整張重畫造成的跳動；播到最後一格就停住（等近景播完再回 Sleeping）
-      if (this.sceneOpt.crossfade && i < n - 1) B.setTexture(...seq[i + 1]).setAlpha(f - i); else B.setAlpha(0);
+      // 只在每一格的最後一段（fade 比例）才淡入下一格，其他時間是清楚的單張，不會一直是兩張疊在一起的糊狀
+      const fd = this.sceneOpt.fade, a = Math.min(1, Math.max(0, (f - i - (1 - fd)) / fd));
+      if (this.sceneOpt.crossfade && i < n - 1 && a > 0) B.setTexture(...seq[i + 1]).setAlpha(a * a * (3 - 2 * a)); else B.setAlpha(0);
     }
   }
 
