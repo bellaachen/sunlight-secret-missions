@@ -19,7 +19,12 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 REF, SRC, OUT = "references/owner_v6/", "references/owner_v6/frames/", "assets/owner_v6/"
-SETS = {"sleeping": 2, "restless": 4, "awake": 6}
+ORDER = {   # 播放順序（b = GPT 補的中間格，只畫了頭部特寫，已對齊貼回原格）
+    "sleeping": ["sleeping_00", "sleeping_01"],
+    "restless": ["restless_00", "restless_00b", "restless_01", "restless_01b", "restless_02", "restless_02b", "restless_03"],
+    "awake": ["awake_00", "awake_00b", "awake_01", "awake_02", "awake_02b", "awake_03", "awake_04", "awake_04b", "awake_05"],
+}
+SETS = {k: len(v) for k, v in ORDER.items()}
 HI = 2                                         # 輸出解析度倍數：手機直拿時鏡頭會放大房間，主人圖用 2 倍才不會糊（遊戲裡 setScale(1/HI)）
 meta = json.load(open("assets/bedroom/owner_scene.json"))
 FW, TOP, COLS, OX, OY = meta["frameWidth"], meta["frameHeight"], meta["columns"], meta["x"], meta["y"]
@@ -29,7 +34,7 @@ WALL = [(150, 0), (372, 0), (372, 32), (320, 48), (270, 60), (220, 70), (150, 86
 SPLIT = 198                                    # 這條線以上整塊用新圖，以下只留被子（中間 12px 漸變）
 DIFF_T = 0.07                                  # 各格和 sleeping_00 差多少才算「有動」
 FACE = [(410, 45), (580, 45), (580, 195), (410, 195)]   # 臉和手：大部分格只換這塊（頭髮尾端、床單不換，避免舊圖的床單冒出來）
-WHOLE_GIRL = {"restless_02"}                                # 頭整個往枕頭埋的格，才換整個她
+WHOLE_GIRL = {"restless_01b", "restless_02", "restless_02b"}                                # 頭整個往枕頭埋的格，才換整個她
 GIRL = [(270, 100), (325, 30), (400, 2), (565, 2), (575, 120), (560, 175), (480, 200), (380, 200), (330, 150)]  # 她（頭髮、臉、手臂）的範圍：有動的地方只取這裡面，被子不換
 
 
@@ -99,6 +104,7 @@ wood_soft = feather(wood * 255, 0.8)
 alpha = (np.maximum(np.maximum(top_keep * (1 - t) + np.minimum(top_keep, blanket) * t, blanket), girl_soft) * (1 - wood_soft))[..., None]   # 被子整塊都留（不被抽屜櫃那塊切掉）
 
 # ---- 各格 ----
+W_ref = fit(ref[hb][gsel], base[hb][gsel])
 fm = Image.new("L", (FW, FH), 0); ImageDraw.Draw(fm).polygon(FACE, fill=255); face = np.asarray(fm, dtype=np.uint8)
 os.makedirs(OUT, exist_ok=True)
 sheets = {}
@@ -106,10 +112,12 @@ for s, n in SETS.items():
     rows = (n + COLS - 1) // COLS
     sheet = Image.new("RGBA", (FW * HI * COLS, FH * HI * rows), (0, 0, 0, 0))
     for i in range(n):
-        fr = load_frame(f"{s}_{i:02d}")
-        Wc = fit(fr[hb][gsel], base[hb][gsel])
+        name = ORDER[s][i]
+        fr = load_frame(name)
+        # 頭有移動的格，同一個位置對不到同一個東西，顏色改用 sleeping_00 的對應（GPT 各格本來色調就接近）
+        Wc = W_ref if name in WHOLE_GIRL else fit(fr[hb][gsel], base[hb][gsel])
         fr = np.clip(F(fr) @ Wc, 0, 1)   # 顏色對齊底圖
-        fr_hi = np.asarray(Image.open(SRC + f"{s}_{i:02d}.png").convert("RGB").resize((FW * HI, TOP * HI), Image.LANCZOS), dtype=np.float32) / 255
+        fr_hi = np.asarray(Image.open(SRC + name + ".png").convert("RGB").resize((FW * HI, TOP * HI), Image.LANCZOS), dtype=np.float32) / 255
         fr_hi = np.clip(F(fr_hi) @ Wc, 0, 1)
         moved = np.zeros((FH, FW), np.uint8)
         r0 = np.clip(F(ref) @ fit(ref[hb][gsel], base[hb][gsel]), 0, 1)
@@ -119,8 +127,12 @@ for s, n in SETS.items():
         sat = lambda im: cv2.cvtColor((im[:TOP] * 255).astype(np.uint8), cv2.COLOR_RGB2HSV)[..., 1]
         d &= ~((sat(fr) < 60) & (sat(base) < 60))
         moved[:TOP] = d * 255
-        region = girl if f"{s}_{i:02d}" in WHOLE_GIRL else face
+        region = girl if name in WHOLE_GIRL else face
         moved &= region
+        if name in WHOLE_GIRL:                          # 頭整個動了：有變的地方補滿（不然新舊兩顆頭疊在一起），床單那種淡色不換
+            moved = cv2.morphologyEx(moved, cv2.MORPH_CLOSE, np.ones((21, 21), np.uint8)) & girl
+            pale = np.zeros_like(moved); pale[:TOP] = ((sat(fr) < 140) & (np.arange(FW)[None, :] < 400)) * 255   # 臉左邊只換頭髮（飽和），牆和舊床單不換
+            moved &= ~pale                              # 左邊頭髮外面那種淡色（舊床單）不換
         moved = cv2.morphologyEx(moved, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
         moved = cv2.dilate(moved, np.ones((9, 9), np.uint8))
         m = up(feather(moved, 3))[..., None]
@@ -142,6 +154,6 @@ js = ("// 由 tools/build_owner_v6.py 產生，勿手動編輯\n"
       json.dumps({k: b64(v) for k, v in sheets.items()}, separators=(",", ":")) + ";\n"
       "for(var k in S)B.images['owner_scene_'+k]=S[k];B.ownerScene.frames=" + json.dumps(SETS) +
       ";B.ownerScene.frameWidth=" + str(FW * HI) + ";B.ownerScene.frameHeight=" + str(FH * HI) + ";B.ownerScene.hi=" + str(HI) + ";\n"
-      "var o=B.config.ownerScene=B.config.ownerScene||{};o.restlessFps=2;o.awakeFps=2.2;o.use={};window.SUNLIGHT_OWNER_V6=true;})();\n")
+      "var o=B.config.ownerScene=B.config.ownerScene||{};o.restlessFps=3.5;o.awakeFps=3.3;o.use={};window.SUNLIGHT_OWNER_V6=true;})();\n")
 open(OUT + "owner_v6_inline.js", "w").write(js)
 print("ok", {k: os.path.getsize(v) // 1024 for k, v in sheets.items()}, "KB")
