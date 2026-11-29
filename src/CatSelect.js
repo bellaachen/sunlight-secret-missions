@@ -12,7 +12,7 @@ const SSM_CATS = [
   { id: 'tuxedo',   title: 'Oreo', desc: '黑白賓士，像穿著燕尾服的小紳士。' },
   { id: 'calico',   title: '花花', desc: '三花貓，有一點小脾氣，但很會撒嬌。' },
 ];
-const SSM_LOCKED_COUNT = 8;
+const SSM_LOCKED_COUNT = 1;
 const SSM_STORE_KEY = 'ssm_cat';
 
 /** 目前選的貓（沒選過就是阿光） */
@@ -54,7 +54,7 @@ const CatSelect = {
   open(saved, resolve) {
     this.injectStyle();
     const all = SSM_CATS.map(c => Object.assign({ locked: false }, c));
-    for (let k = 0; k < SSM_LOCKED_COUNT; k++) all.push({ id: 'locked' + k, title: '???', desc: '還在路上的貓咪，之後的更新會登場。', locked: true });
+    for (let k = 0; k < SSM_LOCKED_COUNT; k++) all.push({ id: 'locked' + k, title: '等待解鎖', desc: '還在路上的貓咪，之後的更新會登場。', locked: true });
     const names = {};
     if (saved && saved.id) names[saved.id] = saved.name;
     const st = { screen: 'select', picked: Math.max(0, all.findIndex(c => saved && c.id === saved.id)) };
@@ -130,7 +130,7 @@ const CatSelect = {
       [...row.children].forEach((el, k) => { el.classList.toggle('is-sel', k === i); el.setAttribute('aria-selected', k === i ? 'true' : 'false'); });
       [...dots.children].forEach((el, k) => { el.className = (k === i ? 'is-sel' : '') + (all[k].locked ? ' is-locked' : ''); });
       const c = cur();
-      $('.ssm-info-t').textContent = c.locked ? '???' : c.title;
+      $('.ssm-info-t').textContent = c.title;
       $('.ssm-info-d').textContent = c.desc;
       const btn = $('[data-act="toName"]');
       btn.disabled = c.locked;

@@ -167,7 +167,7 @@ const LevelSelect = {
 #lvl-overlay{--bg:#FBF4EA;--ink:#4A2F20;--soft:#8A6A55;--card:#FFFFFF;--line:#EADCCB;--seg:#EFE4D6;--btn:#6B4430;--btn-ink:#FFF8EE;--dim:rgba(60,40,25,.20);--glow:#FFD27A;
   position:fixed;inset:0;z-index:100;background:#efe5d8;display:flex;align-items:center;justify-content:center;
   font-family:"Zen Maru Gothic","Noto Sans TC",system-ui,sans-serif;color:var(--ink);-webkit-text-size-adjust:100%;transition:background .5s}
-#lvl-overlay.is-night{--bg:#2E2538;--ink:#F4E9DD;--soft:#C7B4C2;--card:#3D3249;--line:#54465F;--seg:#241C2C;--btn:#E0A84F;--btn-ink:#2E2538;--dim:rgba(15,10,30,.35);--glow:#FFE09A;background:#211a29}
+#lvl-overlay.is-night{--bg:#F1EBF3;--ink:#3B3150;--soft:#7A6C8C;--card:#FFFFFF;--line:#E0D6E8;--seg:#E3D9EA;--btn:#5B4A7A;--btn-ink:#FFF8EE;--dim:rgba(40,30,70,.18);--glow:#FFD27A;background:#E6DDEA}
 .lvl-phone{position:relative;width:100%;height:100%;max-width:430px;max-height:932px;background:var(--bg);overflow:hidden;display:flex;flex-direction:column;gap:14px;
   box-sizing:border-box;padding:calc(env(safe-area-inset-top,0px) + 14px) 18px calc(env(safe-area-inset-bottom,0px) + 18px);transition:background .5s,color .5s}
 @media (min-width:600px){.lvl-phone{border-radius:28px;box-shadow:0 10px 40px rgba(74,47,32,.18);height:min(844px,96vh)}}
