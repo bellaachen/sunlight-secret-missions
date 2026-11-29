@@ -24,6 +24,7 @@ meta = json.load(open("assets/bedroom/owner_scene.json"))
 FW, TOP, COLS, OX, OY = meta["frameWidth"], meta["frameHeight"], meta["columns"], meta["x"], meta["y"]
 HEAD_BOX = (290, 0, FW, 205)                   # 表情／手會動的範圍（frame 座標）
 DRAWERS = [(0, 0), (158, 0), (158, 160), (0, 178)]   # 左邊書桌抽屜櫃：用房間背景
+WALL = [(150, 0), (372, 0), (372, 32), (320, 48), (270, 60), (220, 70), (150, 86)]   # 床頭板左邊的牆：用房間背景（GPT 的牆色略不同）
 SPLIT = 198                                    # 這條線以上整塊用新圖，以下只留被子（中間 12px 漸變）
 DIFF_T = 0.07                                  # 各格和 sleeping_00 差多少才算「有動」
 GIRL = [(270, 100), (325, 30), (400, 2), (565, 2), (575, 120), (560, 175), (480, 200), (380, 200), (330, 150)]  # 她（頭髮、臉、手臂）的範圍：有動的地方只取這裡面，被子不換
@@ -56,13 +57,18 @@ base = np.asarray(Image.fromarray(cv2.cvtColor(duv, cv2.COLOR_BGR2RGB)).resize((
 ref = load_frame("sleeping_00")                # 顏色基準（你選定的栗棕色）
 x0, y0, x1, y1 = HEAD_BOX
 hb = (slice(y0, y1), slice(x0, x1))
-hm = np.zeros((FH, FW), np.uint8); hm[y0:y1, x0:x1] = 255
-head_soft = feather(hm, 8)[..., None]
-base = base * (1 - head_soft) + np.clip(F(base) @ fit(base[hb], ref[hb]), 0, 1) * head_soft
+# 只調她本人（頭髮、臉、手臂）的顏色，被子、枕頭、牆不動 → 不會出現一塊長方形的色差
+gm = Image.new("L", (FW, FH), 0); ImageDraw.Draw(gm).polygon(GIRL, fill=255); girl = np.asarray(gm, dtype=np.uint8)
+hsv0 = cv2.cvtColor((base * 255).astype(np.uint8), cv2.COLOR_RGB2HSV).astype(np.float32)
+not_bedding = ~((hsv0[..., 1] < 70) & (hsv0[..., 2] > 200))          # 奶油色被子／枕頭／睡衣亮部不調
+fix = feather(((girl > 0) & not_bedding).astype(np.uint8) * 255, 3)[..., None]
+gsel = (girl > 0)[y0:y1, x0:x1]
+W_base = fit(base[hb][gsel], ref[hb][gsel])
+base = base * (1 - fix) + np.clip(F(base) @ W_base, 0, 1) * fix
 
 # ---- 透明度：上半整塊（扣掉抽屜櫃），下半只留被子 ----
 km = Image.new("L", (FW, FH), 255); kd = ImageDraw.Draw(km)
-kd.polygon(DRAWERS, fill=0); kd.rectangle((0, 0, FW - 1, FH - 1), outline=0, width=2)
+kd.polygon(DRAWERS, fill=0); kd.polygon(WALL, fill=0); kd.rectangle((0, 0, FW - 1, FH - 1), outline=0, width=2)
 top_keep = np.asarray(km.filter(ImageFilter.GaussianBlur(4)), dtype=np.float32) / 255
 # 羽絨被範圍：GrabCut（亮、低彩度的被子當前景，木頭床架和地板當背景），在 2 倍大小上算再縮回
 big = cv2.resize(cv2.cvtColor((base * 255).astype(np.uint8), cv2.COLOR_RGB2BGR), (FW * 2, FH * 2), interpolation=cv2.INTER_CUBIC)
@@ -83,10 +89,10 @@ bl = np.zeros_like(bl); cv2.drawContours(bl, [max(cs, key=cv2.contourArea)], -1,
 bl = cv2.resize(bl, (FW, FH), interpolation=cv2.INTER_AREA)
 blanket = feather(bl, 1.2)
 t = np.clip((np.arange(FH) - SPLIT) / 12, 0, 1)[:, None]
-alpha = np.maximum(top_keep * (1 - t) + np.minimum(top_keep, blanket) * t, blanket)[..., None]   # 被子整塊都留（不被抽屜櫃那塊切掉）
+girl_soft = feather(girl, 2)
+alpha = np.maximum(np.maximum(top_keep * (1 - t) + np.minimum(top_keep, blanket) * t, blanket), girl_soft)[..., None]   # 被子整塊都留（不被抽屜櫃那塊切掉）
 
 # ---- 各格 ----
-gm = Image.new("L", (FW, FH), 0); ImageDraw.Draw(gm).polygon(GIRL, fill=255); girl = np.asarray(gm, dtype=np.uint8)
 os.makedirs(OUT, exist_ok=True)
 sheets = {}
 for s, n in SETS.items():
