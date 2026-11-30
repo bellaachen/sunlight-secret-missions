@@ -10,7 +10,10 @@
  *   sfx_purr_1/2    呼嚕（阿光睡著時循環，兩段輪流）
  *   sfx_meow.mp3    喵（選貓時換一隻）
  *   sfx_clear.mp3   任務通關
- *   sfx_cup.mp3     玻璃杯掉下去（水杯；筆筒也用這個）
+ *   sfx_cup.mp3     玻璃杯掉下去（水杯）
+ *   sfx_fall_light  小東西掉下去（筆筒）
+ *   sfx_tissue      抽一張衛生紙
+ *   sfx_land        阿光跳下來落地（鑽進貓窩小聲一點）
  *   sfx_lamp.mp3    檯燈倒下
  *
  * 瀏覽器規定要先點一下畫面才能出聲：還不能播的會先記著，第一次點擊／按鍵時補播。
@@ -20,10 +23,10 @@ const SSMAudio = (() => {
   const BASE = 'assets/audio/';
   const FILES = {
     title: 'bgm_title.mp3', night: 'bgm_night.mp3', day: 'bgm_day.mp3',
-    alert: 'amb_alert.mp3', snore: 'amb_snore.mp3', cup: 'sfx_cup.mp3', lamp: 'sfx_lamp.mp3', purr1: 'sfx_purr_1.mp3', purr2: 'sfx_purr_2.mp3',
+    alert: 'amb_alert.mp3', snore: 'amb_snore.mp3', cup: 'sfx_cup.mp3', lamp: 'sfx_lamp.mp3', fall: 'sfx_fall_light.mp3', tissue: 'sfx_tissue.mp3', land: 'sfx_land.mp3', purr1: 'sfx_purr_1.mp3', purr2: 'sfx_purr_2.mp3',
     meow: 'sfx_meow.mp3', clear: 'sfx_clear.mp3',
   };
-  const VOL = { bgm: 0.32, alert: 0.4, snore: 0.5, cup: 0.8, lamp: 0.8, purr: 0.55, meow: 0.7, clear: 0.8 };
+  const VOL = { bgm: 0.32, alert: 0.4, snore: 0.5, cup: 0.8, lamp: 0.8, fall: 0.8, tissue: 0.7, land: 0.55, purr: 0.55, meow: 0.7, clear: 0.8 };
   const KEY = 'ssm_sound';
 
   let muted = false;

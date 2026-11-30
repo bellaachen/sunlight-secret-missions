@@ -364,7 +364,7 @@ Object.assign(BedroomScene.prototype, {
         }
         this.alertSys.bump(this.alertParams.gain.pencup, 'pencup');
         this.owner.lookNow();
-        this.hud.float(x1, y1 - 60, '喀啦啦！', '#fffaf3', 34); window.SSMAudio && SSMAudio.sfx('cup', 0.8);
+        this.hud.float(x1, y1 - 60, '喀啦啦！', '#fffaf3', 34); window.SSMAudio && SSMAudio.sfx('fall');
         this.cameras.main.shake(200, 0.005);
       } });
   },
@@ -403,6 +403,7 @@ Object.assign(BedroomScene.prototype, {
     this.time.delayedCall(220, () => box.setTexture(last ? 'tissue_box_empty' : 'tissue_box_01'));
     this.time.delayedCall(T.busyMs, () => { this.busy = false; this.tissueBusy = false; });
     this.hud.float(box.x, box.y - 80, last ? '咻——抽光了！' : '咻～', '#fffaf3', 26);
+    window.SSMAudio && SSMAudio.sfx('tissue');
     this.alertSys.bump(T.alertPerPull, 'tissue');
     if (fast && !this.ended) { this.showToast('主人：「什麼聲音……？」'); this.owner.lookNow(); }
     if (last) this.time.delayedCall(700, () => {
