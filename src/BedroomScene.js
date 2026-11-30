@@ -244,6 +244,8 @@ class BedroomScene extends Phaser.Scene {
     const d = OWNER_MISSION_DEFAULTS, c = this.cfg.ownerMission || {};
     const P = this.alertParams = { ...d, ...c, gain: { ...d.gain, ...(c.gain || {}) }, decay: { ...d.decay, ...(c.decay || {}) },
       face: { ...d.face, ...(c.face || {}) }, lens: { ...d.lens, ...(c.lens || {}) } };
+    // dev 版：在主人身邊停下來也會慢慢下降（公開版維持原本「不會下降」）
+    if (window.SSM_DEV) P.decay.nearOwnerIdle = P.decay.onBedIdle;
     this.ended = false; this.endReady = false;
     this.ownerArt = OWNER_ART[this.cfg.ownerArt] ? this.cfg.ownerArt : 'v1';
     this.owner = new OwnerSprite(this, P.lens.x, P.lens.y, { scale: 2, art: this.ownerArt, breath: true });

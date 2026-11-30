@@ -119,7 +119,8 @@
   <footer>Bella Chen 2026/11/28</footer>
 </main>
 
-<script>window.SUNLIGHT_TOUCH = 'auto';   // 測試站：手機自動切到「點哪走哪」；電腦加 ?touch=1 用滑鼠測</script>
+<script>window.SSM_DEV = true;   // dev 版專用的規則（例：在主人身邊停下來警覺值也會下降）
+window.SUNLIGHT_TOUCH = 'auto';   // 測試站：手機自動切到「點哪走哪」；電腦加 ?touch=1 用滑鼠測</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/3.80.1/phaser.min.js"></script>
 <!--INLINE_ASSETS-->
 <script src="assets/sunlight_inline.js"></script>
@@ -148,16 +149,15 @@
 <script src="src/Audio.js"></script>
 <script src="src/CatSelect.js"></script>
 <script src="src/LevelSelect.js"></script>
+<script src="src/Shell.js"></script>
 <script src="src/OwnerTest.js"></script>
 <script>
   (async () => {
     try { await document.fonts.load('16px "Zen Maru Gothic"'); } catch (e) {}
-    // 選貓＋取名：第一次玩才會出現（?pick=1 或右上「換貓・改名」可以重選）
-    // 聲音：右上角 🔊 開關；標題音樂從選貓／選關就開始（第一次點畫面才會真的出聲）
-    if (window.SSMAudio) { SSMAudio.mountButton(); SSMAudio.bgm('title'); }
-    if (typeof CatSelect !== 'undefined') await CatSelect.run();
-    // 選關卡：每次打開都會出現（?nolevel=1 直接進遊戲）；目前只有「臥室・夜晚」能玩
-    if (typeof LevelSelect !== 'undefined') { window.SSM_LEVEL = await LevelSelect.run(); LevelSelect.addBackButton(); }
+    // 外層畫面（src/Shell.js，照 PRD v1.0）：開場 → 選貓 → 取名 → 選關 → 任務說明，按「開始任務」才進遊戲
+    // 回到選關會帶 ?to=levels 重新整理；開發版還沒有登入，白天、夜晚都能玩
+    if (window.SSMAudio) SSMAudio.bgm('title');
+    window.SSM_LEVEL = await SSMShell.run();
     if (window.SSM_LEVEL && window.SSM_LEVEL.time === 'day' && typeof ssmApplyDay === 'function') ssmApplyDay();   // 臥室・白天
     // 手機直拿（或電腦加 ?portrait=1）：畫布改成直的，寬 941、高照螢幕比例
     const qs = new URLSearchParams(location.search);

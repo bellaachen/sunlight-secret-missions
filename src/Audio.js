@@ -26,12 +26,16 @@ const SSMAudio = (() => {
     alert: 'amb_alert.mp3', snore: 'amb_snore.mp3', cup: 'sfx_cup.mp3', lamp: 'sfx_lamp.mp3', fall: 'sfx_fall_light.mp3', tissue: 'sfx_tissue.mp3', land: 'sfx_land.mp3', purr1: 'sfx_purr_1.mp3', purr2: 'sfx_purr_2.mp3',
     meow_sunlight: 'meow_sunlight.mp3', meow_tuxedo: 'meow_tuxedo.mp3', meow_calico: 'meow_calico.mp3', meow_orange: 'meow_orange.mp3', clear: 'sfx_clear.mp3',
   };
-  const VOL = { bgm: 0.32, alert: 0.4, snore: 0.5, cup: 0.8, lamp: 0.8, fall: 0.8, tissue: 0.7, land: 0.55, purr: 0.55, meow_sunlight: 0.7, meow_tuxedo: 0.7, meow_calico: 0.7, meow_orange: 0.7, clear: 0.8 };
+  const VOL = { bgm: 0.32, alert: 0.4, snore: 0.25, cup: 0.8, lamp: 0.8, fall: 0.8, tissue: 0.7, land: 0.55, purr: 0.55, meow_sunlight: 0.7, meow_tuxedo: 0.7, meow_calico: 0.7, meow_orange: 0.7, clear: 0.8 };
   const KEY = 'ssm_sound';
 
   let muted = false;
   try { muted = localStorage.getItem(KEY) === 'off'; } catch (e) {}
   let bgm = null, bgmName = null, duck = 1;
+  // 音量滑桿（設定頁、暫停面板）：背景音樂、音效各一個，0–1，記在 localStorage（ssm_vol）
+  const LV = { music: 1, sfx: 1 };
+  try { Object.assign(LV, JSON.parse(localStorage.getItem('ssm_vol') || '{}')); } catch (e) {}
+  const bgmVol = () => VOL.bgm * duck * LV.music;
   const loops = {};          // name → { a, on, vol }
   let unlocked = false, btn = null;
 
@@ -55,10 +59,10 @@ const SSMAudio = (() => {
     const old = bgm;
     if (old) fade(old, 0, ms, () => old.pause());
     bgmName = name; bgm = name ? make(name, true) : null; duck = 1;
-    if (bgm) { play(bgm); fade(bgm, VOL.bgm, ms); }
+    if (bgm) { play(bgm); fade(bgm, bgmVol(), ms); }
   }
   /** 背景音樂變小聲（失敗時），1 = 原本音量 */
-  function duckBgm(k, ms = 600) { duck = k; if (bgm) fade(bgm, VOL.bgm * k, ms); }
+  function duckBgm(k, ms = 600) { duck = k; if (bgm) fade(bgm, bgmVol(), ms); }
 
   /** 循環的環境音：打呼、呼嚕。on = 要不要出聲 */
   function loop(name, on) {
@@ -67,12 +71,12 @@ const SSMAudio = (() => {
       if (!on) return;
       if (name === 'purr') {                     // 兩段呼嚕輪流接，比較不會聽出重複
         const a = make('purr1'), b = make('purr2');
-        L = loops[name] = { a, on: false, vol: VOL.purr, pair: [a, b], i: 0 };
+        L = loops[name] = { a, on: false, base: VOL.purr, get vol() { return this.base * LV.sfx; }, pair: [a, b], i: 0 };
         for (const x of L.pair) x.addEventListener('ended', () => {
           if (!L.on) return;
           L.i = 1 - L.i; L.a = L.pair[L.i]; L.a.currentTime = 0; L.a.volume = L.vol; play(L.a);
         });
-      } else L = loops[name] = { a: make(name, true), on: false, vol: VOL[name] };
+      } else L = loops[name] = { a: make(name, true), on: false, base: VOL[name], get vol() { return this.base * LV.sfx; } };
     }
     if (L.on === on) return;
     L.on = on;
@@ -83,11 +87,12 @@ const SSMAudio = (() => {
   /** 一次性的音效，vol 是 0–1 的倍數 */
   function sfx(name, vol = 1) {
     if (muted) return;
-    const a = make(name); a.volume = Math.min(1, (VOL[name] || 0.7) * vol); play(a);
+    if (LV.sfx <= 0) return;
+    const a = make(name); a.volume = Math.min(1, (VOL[name] || 0.7) * vol * LV.sfx); play(a);
   }
 
   function resumeAll() {
-    if (bgm) { play(bgm); bgm.volume = VOL.bgm * duck; }
+    if (bgm) { play(bgm); bgm.volume = bgmVol(); }
     for (const L of Object.values(loops)) if (L.on) { play(L.a); L.a.volume = L.vol; }
   }
   function pauseAll() {
@@ -124,6 +129,14 @@ const SSMAudio = (() => {
     return btn;
   }
 
-  return { bgm: setBgm, duckBgm, loop, sfx, setMuted, mountButton, get muted() { return muted; } };
+  /** 設定音量：kind = 'music' | 'sfx'，v = 0–1 */
+  function setLevel(kind, v) {
+    LV[kind] = Math.max(0, Math.min(1, v));
+    try { localStorage.setItem('ssm_vol', JSON.stringify(LV)); } catch (e) {}
+    if (kind === 'music' && bgm && !bgm._fade) bgm.volume = bgmVol();
+    if (kind === 'sfx') for (const L of Object.values(loops)) if (L.on && !L.a._fade) L.a.volume = L.vol;
+  }
+
+  return { setLevel, get levels() { return { ...LV }; }, bgm: setBgm, duckBgm, loop, sfx, setMuted, mountButton, get muted() { return muted; } };
 })();
 window.SSMAudio = SSMAudio;
