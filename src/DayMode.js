@@ -3,7 +3,7 @@
  *
  *   主任務：找到一塊陽光 → 在陽光裡睡午覺 N 秒（地板窗前那塊、床上那塊）
  *   ★ 把主人的筆筒撥下去（只能從床跳上書桌右邊，就在主人旁邊）
- *   ★ 把逗貓棒叼回貓爬架（地毯上的逗貓棒，E 叼起來，帶到貓爬架任一層）
+ *   ★ 把玩具叼到床上玩（地毯上的魚、毛線球、逗貓棒，E 叼起來，跳上床就會放下來玩）
  *
  *   警覺值：主人回頭時還在動 → 大漲；在書桌上被看到 → 一直漲；撥倒筆筒 → 一口氣漲＋主人馬上回頭
  *           主人打字時不會注意到你；警覺值越高，回頭越頻繁
@@ -26,7 +26,7 @@ const DAY_MISSION = {
   titles: { base: '午後曬太陽專家', quiet: '木頭人大師', pencup: '書桌搗蛋王', all: '白天破壞王' },
   bonus: [
     { id: 'pencup', text: '把主人的筆筒撥下去', points: 60 },
-    { id: 'wand', text: '把逗貓棒叼回貓爬架', points: 40 },
+    { id: 'wand', text: '把玩具叼到床上玩', points: 40 },
   ],
   feetZone: { x: -999, y: -999, rx: 1, ry: 1 },
 };
@@ -75,7 +75,8 @@ function ssmApplyDay() {
     for (const k of Object.keys(D.images)) if (k.startsWith('ix_')) I.images[k.slice(3)] = D.images[k];
     I.config = JSON.parse(JSON.stringify(I.config));
     I.config.zones = []; I.config.bonus = [];
-    const f = I.config.toys.find(t => t.id === 'feather'); if (f) f.label = '叼起逗貓棒（★帶到貓爬架）';
+    const names = { fish: '魚', yarn: '毛線球', feather: '逗貓棒' };
+    I.config.toys.forEach(t => { t.label = `叼起${names[t.id] || '玩具'}（★帶到床上）`; t.reach = Math.max(t.reach, 86); });
   }
   return true;
 }
@@ -333,24 +334,26 @@ Object.assign(BedroomScene.prototype, {
       } });
   },
 
-  /** 逗貓棒：叼著走，到貓爬架任一層放下 */
+  /** 玩具：叼著走，跳上床就放下來玩（一次叼一個） */
   carryWand(toy) {
-    if (this.wand) return;
+    if (this.wand) { this.showToast('嘴巴已經叼著一個了，先帶到床上'); return; }
     this.wand = toy; toy.carried = true; toy.vx = toy.vy = 0;
-    this.hud.float(this.cat.sprite.x, this.cat.sprite.y - 110, '叼起來了！帶到貓爬架', '#fffaf3', 22);
+    this.hud.float(this.cat.sprite.x, this.cat.sprite.y - 110, '叼起來了！帶到床上', '#fffaf3', 22);
   },
   updateWand() {
     const t = this.wand; if (!t || !t.carried) return;
     const s = this.cat.sprite, left = this.cat.facingLeft;
     t.x = s.x + (left ? -24 : 24) * s.scaleX; t.y = s.y - s.displayHeight * 0.42;
-    t.spr.setPosition(t.x, t.y).setAngle(left ? 160 : 20).setFlipX(false).setScale(0.32).setDepth(s.depth + 1).setVisible(s.visible);
+    const sc = t.id === 'feather' ? 0.32 : 0.26;
+    t.spr.setPosition(t.x, t.y).setAngle(t.roll ? 0 : (left ? 160 : 20)).setFlipX(false).setScale(sc).setDepth(s.depth + 1).setVisible(s.visible);
     t.shadow.setVisible(false);
-    if (!this.busy && /^tower_/.test(this.level)) {
-      t.carried = false; this.wand = null;
-      t.spr.setAngle(0).setScale(0.36).setDepth(s.depth - 1);
-      this.missionMgr.completeBonus('wand');
-      this.hud.float(s.x, s.y - 110, '★ 逗貓棒放回貓爬架了', '#ffe6a8', 24);
-      t.parked = true;
+    if (!this.busy && this.level === 'bed') {
+      t.carried = false; this.wand = null; t.parked = true;
+      const px = s.x + (left ? -40 : 40), py = s.y + 4;
+      t.spr.setPosition(px, py - 6).setAngle(t.roll ? 0 : (left ? -8 : 8)).setScale(sc * 1.1).setDepth(py);
+      this.tweens.add({ targets: t.spr, y: py - 22, duration: 160, yoyo: true, repeat: 2, ease: 'Sine.Out' });   // 在床上撥著玩
+      this.alertSys.bump(4, 'toy');
+      this.hud.float(s.x, s.y - 110, this.missionMgr.completeBonus('wand') ? '★ 在床上玩起來了！' : '又帶了一個上床', '#ffe6a8', 24);
     }
   },
 

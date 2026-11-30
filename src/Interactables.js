@@ -98,7 +98,7 @@ class Interactables {
   }
 
   perform(act) {
-    if (act.toy && this.toysOnly && act.toy.id === 'feather' && this.s.carryWand) { this.s.carryWand(act.toy); return true; }
+    if (act.toy && this.toysOnly && this.s.carryWand) { this.s.carryWand(act.toy); return true; }   // 白天：玩具叼起來帶到床上
     if (act.toy) { this.pushToy(act.toy); return true; }
     const id = act.zone && act.zone.id;
     if (id === 'laptop') { this.closeLaptop(); return true; }
