@@ -5,6 +5,7 @@
  *   ★ 把主人的筆筒撥下去（只能從床跳上書桌右邊，就在主人旁邊）
  *   ★ 把玩具叼到床上玩（地毯上的魚、毛線球、逗貓棒，E 叼起來，跳上床就會放下來玩）
  *   ★ 踩主人的鍵盤 · ★ 躺在主人的鍵盤上 · ★ 把主人的電腦闔起來（書桌左半邊，從書櫃頂端下來）
+ *   ★ 抽衛生紙（右邊床頭櫃，從床上伸手；點紙盒一下抽一張，抽 3 張抽光；連點太快主人會回頭）
  *
  *   警覺值：主人回頭時還在動 → 大漲；在書桌上被看到 → 一直漲；撥倒筆筒 → 一口氣漲＋主人馬上回頭
  *           主人打字時不會注意到你；警覺值越高，回頭越頻繁
@@ -31,8 +32,22 @@ const DAY_MISSION = {
     { id: 'keyboard', text: '踩主人的鍵盤', points: 30 },
     { id: 'kbnap', text: '躺在主人的鍵盤上', points: 50 },
     { id: 'laptop', text: '把主人的電腦闔起來', points: 40 },
+    { id: 'tissue', text: '把衛生紙全部抽出來', points: 40 },
   ],
   feetZone: { x: -999, y: -999, rx: 1, ry: 1 },
+};
+
+/** 衛生紙：盒子底部中心在床頭櫃桌面上；紙屑堆在床頭櫃前面的地板 */
+const DAY_TISSUE = {
+  frames: ['tissue_box_00', 'tissue_box_01', 'tissue_box_02', 'tissue_box_empty', 'tissue_sheet_00', 'tissue_sheet_01',
+    'tissue_shreds_00', 'tissue_shreds_01', 'tissue_shreds_02'],
+  box: { x: 1500, y: 526, scale: 0.8 },
+  pile: { x: 1440, y: 760, scale: 0.5 },
+  shreds: ['tissue_shreds_00', 'tissue_shreds_01', 'tissue_shreds_02'],
+  pulls: 3,                // 抽 3 張就空了
+  alertPerPull: 10 / 3,    // 加分任務總共 +10 警覺值
+  fastMs: 1500,            // 上一張抽完不到 1.5 秒又抽 → 主人回頭
+  busyMs: 650,
 };
 
 const DAY_ALERT = {
@@ -79,6 +94,9 @@ function ssmApplyDay() {
     requires: ['desk'], approachFrom: { desk: { x: 695, y: 376, radius: 32 } } });
   cfg.zones.push({ id: 'laptop_close', type: 'interact', bonus: 'laptop', label: '把電腦闔起來（★加分）', point: { x: 680, y: 320 }, radius: 30,
     requires: ['desk'], approachFrom: { desk: { x: 650, y: 366, radius: 26 } } });
+  // 衛生紙：床頭櫃左半邊（夜晚放水杯的位置），從床上伸手抽
+  cfg.zones.push({ id: 'tissue', type: 'interact', label: '抽衛生紙（★加分，點一下抽一張）', point: { x: 1500, y: 505 }, radius: 60,
+    requires: ['bed'], approachFrom: { bed: { x: 1409, y: 512, radius: 70 } } });
   cfg.lockedHints = [{ zone: 'desk', x: 750, y: 640, radius: 150, text: '主人坐在椅子上——書桌要從書櫃頂端，或從床上跳過去' }];
   delete cfg.cup;
   cfg.missions = [JSON.parse(JSON.stringify(DAY_MISSION))];
@@ -276,6 +294,8 @@ Object.assign(BedroomScene.prototype, {
     this.load.spritesheet('dayowner', D.images.owner, { frameWidth: O.w, frameHeight: O.h });
     this.load.image('day_cup_patch', D.images.cup_patch);
     this.load.image('day_pencup', D.images.pencup);
+    const TI = window.SUNLIGHT_TISSUE_INLINE;
+    for (const k of DAY_TISSUE.frames) this.load.image(k, TI ? TI.images[k] : `assets/tissue/${k}.png`);
     if (D.images.owner_closed) this.load.spritesheet('dayowner_closed', D.images.owner_closed, { frameWidth: O.w, frameHeight: O.h });
   },
 
@@ -297,6 +317,7 @@ Object.assign(BedroomScene.prototype, {
       this.sunGlow = this.add.image(bz.x, bz.y, 'day_sun').setDisplaySize(bz.rx * 2.6, bz.ry * 2.6).setDepth(0.6).setBlendMode(Phaser.BlendModes.ADD);
       this.tweens.add({ targets: this.sunGlow, alpha: 0.7, duration: 2400, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
     }
+    this.setupTissue();
     this.setupNap();
     this.alertSys = new DayAlert(P, this.owner);
     this.missionMgr = new DayMission(this.cfg.missions[0]);
@@ -346,6 +367,47 @@ Object.assign(BedroomScene.prototype, {
         this.hud.float(x1, y1 - 60, '喀啦啦！', '#fffaf3', 34);
         this.cameras.main.shake(200, 0.005);
       } });
+  },
+
+  /* ---------- 衛生紙：點一下抽一張，抽光算完成 ---------- */
+  setupTissue() {
+    const T = DAY_TISSUE;
+    this.tissueN = 0; this.tissueLast = -9999;
+    this.tissueBox = this.add.image(T.box.x, T.box.y, 'tissue_box_01').setOrigin(128 / 256, 181 / 192).setScale(T.box.scale).setDepth(T.box.y + 4);
+    this.tissuePile = this.add.image(T.pile.x, T.pile.y, 'tissue_shreds_00').setOrigin(0.5, 150 / 192).setScale(T.pile.scale).setDepth(T.pile.y - 40).setVisible(false);
+  },
+  pullTissue() {
+    const T = DAY_TISSUE;
+    if (this.tissueN >= T.pulls || this.tissueBusy) return;
+    const now = this.time.now, fast = now - this.tissueLast < T.fastMs;
+    this.tissueLast = now; this.tissueBusy = true; this.busy = true;
+    this.cat.facingLeft = this.tissueBox.x < this.cat.sprite.x;
+    const n = ++this.tissueN, last = n >= T.pulls, box = this.tissueBox;
+    // 盒子：抽的瞬間沒有紙露出來 → 下一張冒出來（最後一張抽完就空了）
+    box.setTexture('tissue_box_00');
+    this.tweens.add({ targets: box, scaleY: T.box.scale * 0.94, duration: 90, yoyo: true });
+    // 抽出來的那張紙：往上飛一下，飄到地上
+    const sheet = this.add.image(box.x, box.y - 30, 'tissue_sheet_00').setScale(0.55).setDepth(9000);
+    const x0 = sheet.x, y0 = sheet.y, x1 = T.pile.x + Phaser.Math.Between(-30, 30), y1 = T.pile.y - 10;
+    this.tweens.addCounter({ from: 0, to: 1, duration: 1100, ease: 'Linear',
+      onUpdate: tw => {
+        const t = tw.getValue();
+        sheet.setPosition(x0 + (x1 - x0) * t + 18 * Math.sin(t * 9), y0 + (y1 - y0) * t * t - 70 * Math.sin(Math.PI * Math.min(1, t * 1.6)))
+          .setAngle(25 * Math.sin(t * 11)).setTexture(Math.floor(t * 10) % 2 ? 'tissue_sheet_01' : 'tissue_sheet_00');
+      },
+      onComplete: () => {
+        sheet.destroy();
+        this.tissuePile.setTexture(T.shreds[Math.min(n, T.shreds.length) - 1]).setVisible(true);
+        this.tweens.add({ targets: this.tissuePile, scale: { from: T.pile.scale * 0.9, to: T.pile.scale }, duration: 160 });
+      } });
+    this.time.delayedCall(220, () => box.setTexture(last ? 'tissue_box_empty' : 'tissue_box_01'));
+    this.time.delayedCall(T.busyMs, () => { this.busy = false; this.tissueBusy = false; });
+    this.hud.float(box.x, box.y - 80, last ? '咻——抽光了！' : '咻～', '#fffaf3', 26);
+    this.alertSys.bump(T.alertPerPull, 'tissue');
+    if (fast && !this.ended) { this.showToast('主人：「什麼聲音……？」'); this.owner.lookNow(); }
+    if (last) this.time.delayedCall(700, () => {
+      if (!this.ended && this.missionMgr.completeBonus('tissue')) this.hud.float(box.x, box.y - 110, '★ 衛生紙全部抽出來了', '#ffe6a8', 24);
+    });
   },
 
   /* ---------- 鍵盤、電腦 ---------- */

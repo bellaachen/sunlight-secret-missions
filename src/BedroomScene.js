@@ -482,7 +482,7 @@ class BedroomScene extends Phaser.Scene {
     for (const z of cfg.zones.filter(z => (z.requires || []).includes(lv))) {
       if (!this.inReach((z.approachFrom || {})[lv])) continue;
       if (z.type === 'interact' && this.props && this.props.isDone(z)) continue;   // 已經做過的（筆電闔上了、檯燈倒了）
-      if (z.type === 'interact' && this.day && (this.kbNap || (this.laptopClosed && z.id !== 'laptop_close'))) continue;
+      if (z.type === 'interact' && this.day && (z.requires || []).includes('desk') && (this.kbNap || (this.laptopClosed && z.id !== 'laptop_close'))) continue;
       const target = (z.targetFrom || {})[lv] || z.target;
       if (z.type === 'interact') items.push({ label: z.label, zone: z, kind: 'interact' });
       else up.push({ label: z.label, zone: z, to: z.level, target, kind: z.type });
@@ -575,6 +575,7 @@ class BedroomScene extends Phaser.Scene {
       else if (act.zone && act.zone.id === 'kb_stomp' && this.day) this.stompKeyboard();
       else if (act.zone && act.zone.id === 'kb_nap' && this.day) this.napKeyboard();
       else if (act.zone && act.zone.id === 'laptop_close' && this.day) this.closeLaptopDay();
+      else if (act.zone && act.zone.id === 'tissue' && this.day) this.pullTissue();
       else this.showToast('🐾 ' + act.label);
       return;
     }
