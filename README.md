@@ -1,5 +1,12 @@
 # 阿光的秘密任務 SunLight's Secret Missions — 2.5D (Phaser 3.80.1)
 
+## 網址（GitHub Pages）
+
+- **開發版（dev）：** https://bellaachen.github.io/sunlight-secret-missions/dev.html
+- **公開版（玩家）：** https://bellaachen.github.io/sunlight-secret-missions/
+
+推上 `main` 之後，通常一兩分鐘內網頁就會更新；手機上看不到新東西時，重新整理一次。
+
 | 頁面 | 給誰 | 內容 |
 |---|---|---|
 | `index.html` | 玩家（公開版） | 只有第一關「偷偷在主人腳邊睡覺」，沒有 Debug、編輯模式、測試場景 |
