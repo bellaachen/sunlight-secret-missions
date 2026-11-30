@@ -3,7 +3,7 @@
  *
  * 檔案在 assets/audio/：
  *   bgm_title.mp3   Sun Light's Secret Mission   標題／選貓／選關
- *   bgm_night.mp3   While She Sleeps             臥室・夜晚
+ *   bgm_night.mp3   Tiny Trouble Tread           臥室・夜晚
  *   bgm_day.mp3     A Little Sunshine            臥室・白天
  *   amb_snore.mp3   主人打呼（夜晚，主人還在睡時循環）
  *   sfx_purr_1/2    呼嚕（阿光睡著時循環，兩段輪流）
