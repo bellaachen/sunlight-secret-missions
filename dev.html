@@ -142,6 +142,8 @@
 <script src="src/TapNav.js"></script>
 <script src="src/Interactables.js"></script>
 <script src="src/BedroomScene.js"></script>
+<script src="assets/bedroom_day/day_inline.js"></script>
+<script src="src/DayMode.js"></script>
 <script src="src/CatSelect.js"></script>
 <script src="src/LevelSelect.js"></script>
 <script src="src/OwnerTest.js"></script>
@@ -152,6 +154,7 @@
     if (typeof CatSelect !== 'undefined') await CatSelect.run();
     // 選關卡：每次打開都會出現（?nolevel=1 直接進遊戲）；目前只有「臥室・夜晚」能玩
     if (typeof LevelSelect !== 'undefined') { window.SSM_LEVEL = await LevelSelect.run(); LevelSelect.addBackButton(); }
+    if (window.SSM_LEVEL && window.SSM_LEVEL.time === 'day' && typeof ssmApplyDay === 'function') ssmApplyDay();   // 臥室・白天
     // 手機直拿（或電腦加 ?portrait=1）：畫布改成直的，寬 941、高照螢幕比例
     const qs = new URLSearchParams(location.search);
     const coarse = window.matchMedia && matchMedia('(pointer: coarse)').matches;

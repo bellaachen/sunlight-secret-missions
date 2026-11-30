@@ -3,13 +3,13 @@
  * - 上方切換白天／夜晚，中間是公寓 45 度平面圖，點房間選關，下方卡片按「開始」
  * - 每次打開都會出現；網址加 ?nolevel=1 可以直接進遊戲（開發用）
  * - 上次選的房間和時段存在 localStorage 'ssm_level'：{ room, time }
- * - 目前只有「臥室・夜晚」可以玩，其他顯示「製作中」；任務名稱皆為暫定
+ * - 目前「臥室・夜晚」「臥室・白天」可以玩，其他顯示「製作中」；任務名稱皆為暫定
  * - 點擊範圍用原圖（1536×1024）座標，地圖圖檔是從 (70,150) 裁成 1396×795
  * ========================================================= */
 
 const SSM_ROOMS = [
   { id: 'bed', name: '臥室', pts: '300,168 868,168 880,465 825,490 182,490 182,405', c: [540, 330],
-    day:   { m: '趁主人午睡，把逗貓棒叼回貓跳台', scene: null },
+    day:   { m: '偷偷曬太陽睡午覺', scene: 'BedroomScene', needs: 'ssmApplyDay' },   // 頁面有載入 src/DayMode.js 才能玩
     night: { m: '偷偷在主人腳邊睡覺', scene: 'BedroomScene' } },
   { id: 'bath', name: '浴室', pts: '882,168 1240,168 1355,400 1355,490 910,490 910,465', c: [1130, 330],
     day:   { m: '躲進洗衣籃，不被主人發現', scene: null },
@@ -22,6 +22,8 @@ const SSM_ROOMS = [
     night: { m: '打開冰箱旁的零食櫃', scene: null } },
 ];
 const SSM_LEVEL_KEY = 'ssm_level';
+/** 這一關在目前頁面能不能玩（needs = 需要的函式，例如白天要 DayMode.js） */
+const ssmPlayable = lv => !!lv.scene && (!lv.needs || typeof window[lv.needs] === 'function');
 
 const LevelSelect = {
   /** 顯示選關畫面，玩家按「開始」後 resolve { room, time, scene } */
@@ -103,14 +105,14 @@ const LevelSelect = {
         const x = SSM_ROOMS.find(q => q.id === p.dataset.id);
         p.classList.toggle('is-sel', x.id === st.room);
         p.textContent = x.name;
-        if (!x[st.time].scene) { const s = document.createElement('small'); s.textContent = '製作中'; p.appendChild(s); }
+        if (!ssmPlayable(x[st.time])) { const s = document.createElement('small'); s.textContent = '製作中'; p.appendChild(s); }
       });
       $('.lvl-name').textContent = `${r.name}・${tName}`;
       $('.lvl-msn').textContent = '任務：' + lv.m;
-      $('.lvl-status').textContent = lv.scene ? '第一關・可以遊玩' : '這一關還在製作中';
+      $('.lvl-status').textContent = ssmPlayable(lv) ? '可以遊玩' : '這一關還在製作中';
       const go = $('.lvl-go');
-      go.textContent = lv.scene ? '開始' : '敬請期待';
-      go.classList.toggle('is-soon', !lv.scene);
+      go.textContent = ssmPlayable(lv) ? '開始' : '敬請期待';
+      go.classList.toggle('is-soon', !ssmPlayable(lv));
     }
 
     let tt = null;
@@ -133,7 +135,7 @@ const LevelSelect = {
         const u = new URL(location.href); u.searchParams.set('pick', '1'); location.href = u.toString();
       } else if (b.dataset.act === 'start') {
         const lv = level();
-        if (!lv.scene) { toast('這一關還在製作中'); return; }
+        if (!ssmPlayable(lv)) { toast('這一關還在製作中'); return; }
         try { localStorage.setItem(SSM_LEVEL_KEY, JSON.stringify({ room: st.room, time: st.time })); } catch (e) {}
         root.remove();
         document.body.classList.remove('ssm-open');

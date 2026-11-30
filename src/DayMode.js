@@ -1,0 +1,370 @@
+/* =========================================================
+ * DayMode — 臥室・白天：主人坐在書桌前打字，偶爾回頭看房間（一二三木頭人）
+ *
+ *   主任務：找到一塊陽光 → 在陽光裡睡午覺 N 秒（地板窗前那塊、床上那塊）
+ *   ★ 把主人的筆筒撥下去（只能從床跳上書桌右邊，就在主人旁邊）
+ *   ★ 把逗貓棒叼回貓爬架（地毯上的逗貓棒，E 叼起來，帶到貓爬架任一層）
+ *
+ *   警覺值：主人回頭時還在動 → 大漲；在書桌上被看到 → 一直漲；撥倒筆筒 → 一口氣漲＋主人馬上回頭
+ *           主人打字時不會注意到你；警覺值越高，回頭越頻繁
+ *   椅子被主人坐著：上書桌要從書櫃頂端（貓爬架三樓 → 書櫃頂端 → 書桌），或從床跳到書桌右邊
+ *
+ * 需要：assets/bedroom_day/day_inline.js（tools/build_day_inline.py）
+ * 使用：選關卡選「臥室・白天」後呼叫 ssmApplyDay()（在 Phaser 開始之前），BedroomScene 看到 this.day 就走這裡
+ * ========================================================= */
+
+const DAY_MISSION = {
+  id: 'sun_nap', title: '偷偷曬太陽睡午覺', cardTitle: '🐾 午後的秘密任務',
+  successText: '在陽光裡睡著了 ☀️', failText: '被主人發現了！任務失敗', failBar: '被主人發現了…',
+  steps: [{ id: 'findSun', text: '找到一塊陽光' }, { id: 'nap', text: '在陽光裡安靜睡午覺' }],
+  napSeconds: 8,
+  sunZones: [
+    { id: 'floor', level: 'floor', x: 700, y: 652, rx: 118, ry: 38, label: '☀ 窗前的陽光（主人背後）' },
+    { id: 'bed', level: 'bed', x: 1215, y: 492, rx: 74, ry: 28, label: '☀ 床上的陽光', draw: true },
+  ],
+  rewards: { base: 100, quiet: 50, calm: 20 },
+  titles: { base: '午後曬太陽專家', quiet: '木頭人大師', pencup: '書桌搗蛋王', all: '白天破壞王' },
+  bonus: [
+    { id: 'pencup', text: '把主人的筆筒撥下去', points: 60 },
+    { id: 'wand', text: '把逗貓棒叼回貓爬架', points: 40 },
+  ],
+  feetZone: { x: -999, y: -999, rx: 1, ry: 1 },
+};
+
+const DAY_ALERT = {
+  warnAt: 25, restlessAt: 45, peekAt: 70, failAt: 100,
+  gain: { seenMove: 70, onDeskSeen: 32, onDeskMove: 5, pencup: 38, land: 0, leave: 0, cup: 0 },
+  sneakFactor: 0.55, decay: 6,
+  face: { x: -999, y: -999, radius: 1 }, nearOwnerRadius: 1, lens: { x: 0, y: 0, rCalm: 1, rAlert: 1 },
+};
+
+/** 選了白天：把 inline 素材、場景設定換成白天版（Phaser 建立之前呼叫） */
+function ssmApplyDay() {
+  const B = window.SUNLIGHT_BEDROOM_INLINE, D = window.SUNLIGHT_DAY_INLINE;
+  if (!B || !D) return false;
+  B.images.bedroom_full = D.images.bedroom_full;
+  for (const k of Object.keys(B.images)) if (k.startsWith('overlay_') && D.images[k]) B.images[k] = D.images[k];
+  const cfg = B.config;
+  // 椅子被主人坐著：不能跳椅子、也不能從椅子上書桌；床頭櫃沒有水杯
+  cfg.zones = cfg.zones.filter(z => !['chair', 'desk', 'water'].includes(z.id));
+  cfg.platforms.floor.exits = cfg.platforms.floor.exits.filter(e => e !== 'chair');
+  cfg.platforms.desk.exits = ['floor', 'bookshelf_top', 'bed'];
+  cfg.platforms.bed.exits = ['floor', 'desk'];
+  const L = cfg.levels.desk;
+  L.jumpLabel = '跳上書桌';
+  L.land = { x: 520, y: 640 };
+  L.exitApproach = { floor: { x: 545, y: 392, radius: 40 }, bed: { x: 965, y: 322, radius: 44 } };
+  L.exitTarget = Object.assign({}, L.exitTarget, { bed: { x: 990, y: 505 } });
+  // 主人坐的地方不能走（書桌分成左右兩塊：左邊從書櫃頂端下來，右邊從床跳上來）
+  L.walk.blocked = [
+    [[574, 378], [619, 373], [622, 350], [565, 353]],      // 檯燈
+    [[628, 395], [640, 300], [858, 288], [858, 392]],      // 主人（筆電、手、頭）
+    [[870, 285], [962, 282], [962, 318], [870, 322]],      // 書
+  ];
+  cfg.levels.bed.jumpLabel = '跳到床上';
+  cfg.zones.push({ id: 'desk_from_bed', type: 'jump', label: '跳上書桌（主人旁邊！）', point: { x: 960, y: 330 }, radius: 40,
+    requires: ['bed'], approachFrom: { bed: { x: 935, y: 505, radius: 60 } }, target: { x: 958, y: 324 }, level: 'desk' });
+  cfg.zones.push({ id: 'pencup', type: 'interact', label: '撥倒主人的筆筒（★加分，超吵）', point: { x: 853, y: 330 }, radius: 40,
+    requires: ['desk'], approachFrom: { desk: { x: 895, y: 330, radius: 42 } } });
+  cfg.lockedHints = [{ zone: 'desk', x: 750, y: 640, radius: 150, text: '主人坐在椅子上——書桌要從書櫃頂端，或從床上跳過去' }];
+  delete cfg.cup;
+  cfg.missions = [JSON.parse(JSON.stringify(DAY_MISSION))];
+  // 房間互動：白天書桌主人在用，只留地上的玩具（逗貓棒可以叼）
+  const I = window.SUNLIGHT_INTERACT_INLINE;
+  if (I) {
+    for (const k of Object.keys(D.images)) if (k.startsWith('ix_')) I.images[k.slice(3)] = D.images[k];
+    I.config = JSON.parse(JSON.stringify(I.config));
+    I.config.zones = []; I.config.bonus = [];
+    const f = I.config.toys.find(t => t.id === 'feather'); if (f) f.label = '叼起逗貓棒（★帶到貓爬架）';
+  }
+  return true;
+}
+
+/* ---------- 書桌前的主人：打字 → 停下 → 回頭 → 看房間 → 轉回去 ---------- */
+class DeskOwner extends Phaser.Events.EventEmitter {
+  constructor(scene, meta) {
+    super();
+    this.s = scene; this.M = meta;
+    this.idx = Object.fromEntries(meta.frames.map((n, i) => [n, i]));
+    this.img = scene.add.image(meta.x, meta.y, 'dayowner', this.idx.type_00).setOrigin(0).setDepth(0.5);
+    this.patch = null;
+    this.state = 'type'; this.t = 0; this.watching = false;
+    this.nextLook = this.lookGap(0);
+  }
+  lookGap(v) { return (4200 + Math.random() * 4200) * (1 - Math.min(0.55, v / 160)); }   // 警覺值越高越常回頭
+  show(name) { this.img.setFrame(this.idx[name]); if (this.patch) this.patch.setVisible(name.startsWith('type') || name === 'look_00'); }
+  lookNow() { if (this.state === 'type' || this.state === 'pause') { this.state = 'turn'; this.t = 0; this.emit('turn'); } }
+  notice() { this.state = 'notice'; this.t = 0; this.watching = true; }
+
+  update(dt, v) {
+    this.t += dt;
+    const T = this.t;
+    switch (this.state) {
+      case 'type': {
+        const seq = ['type_00', 'type_01', 'type_02', 'type_01'];
+        this.show(seq[Math.floor(T / 280) % 4]);
+        this.watching = false;
+        if (T > this.nextLook) { this.state = 'pause'; this.t = 0; this.emit('pause'); }
+        break;
+      }
+      case 'pause':                                  // 預兆：手停下來（0.9 秒）
+        this.show('look_00');
+        if (T > 900) { this.state = 'turn'; this.t = 0; this.emit('turn'); }
+        break;
+      case 'turn': {                                 // 轉頭 0.45 秒；轉到一半就算看得到了
+        const seq = ['look_01', 'look_01b', 'look_02'];
+        this.show(seq[Math.min(2, Math.floor(T / 150))]);
+        this.watching = T > 150;
+        if (T > 450) { this.state = 'look'; this.t = 0; this.lookFor = 1700 + Math.random() * 900; this.emit('look'); }
+        break;
+      }
+      case 'look':                                   // 盯著房間，偶爾瞇眼
+        this.show(Math.floor(T / 600) % 2 ? 'look_03' : 'look_02');
+        this.watching = true;
+        if (T > this.lookFor) { this.state = 'back'; this.t = 0; }
+        break;
+      case 'back': {
+        const seq = ['look_01b', 'look_01', 'look_00'];
+        this.show(seq[Math.min(2, Math.floor(T / 150))]);
+        this.watching = T < 150;
+        if (T > 450) { this.state = 'type'; this.t = 0; this.nextLook = this.lookGap(v); this.emit('back'); }
+        break;
+      }
+      case 'notice': {
+        const seq = ['notice_00', 'notice_01', 'notice_02'];
+        this.show(seq[Math.min(2, Math.floor(T / 380))]);
+        if (T > 1300 && !this.noticed) { this.noticed = true; this.emit('noticeComplete'); }
+        break;
+      }
+    }
+  }
+}
+
+/* ---------- 白天的警覺值（介面和夜晚共用：value／stage／事件） ---------- */
+class DayAlert extends Phaser.Events.EventEmitter {
+  constructor(params, owner) {
+    super();
+    this.p = params; this.owner = owner;
+    this.value = 0; this.max = 0; this.failed = false; this.everRestless = false; this.everPeek = false;
+    this.stage = 'calm'; this.rate = 0; this.everSeenMoving = false;
+  }
+  get watching() { return this.owner.watching; }
+  bump(amount, reason = '') {
+    if (this.failed || !amount) return;
+    this.value = Phaser.Math.Clamp(this.value + amount, 0, 100);
+    this.max = Math.max(this.max, this.value);
+    this.emit('bump', amount, reason);
+    this.react();
+  }
+  /** ctx = { moving, sneak, onDesk, hidden, busy } */
+  update(dt, ctx) {
+    this.owner.update(dt, this.value);
+    if (this.failed) return;
+    const P = this.p, g = P.gain, sec = dt / 1000;
+    let rate;
+    if (this.owner.watching) {
+      if (ctx.onDesk) rate = g.onDeskSeen + (ctx.moving ? g.seenMove * 0.5 : 0);
+      else if ((ctx.moving || ctx.busy) && !ctx.hidden) { rate = g.seenMove * (ctx.sneak ? P.sneakFactor : 1); this.everSeenMoving = true; }
+      else rate = 0;
+    } else if (ctx.onDesk && ctx.moving) rate = g.onDeskMove * (ctx.sneak ? P.sneakFactor : 1);
+    else rate = -P.decay;
+    this.value = Phaser.Math.Clamp(this.value + rate * sec, 0, 100);
+    this.max = Math.max(this.max, this.value);
+    this.rate = rate;
+    this.react();
+  }
+  react() {
+    const P = this.p, v = this.value;
+    if (v >= P.failAt) { this.fail(); return; }
+    if (v >= P.restlessAt) this.everRestless = true;
+    if (v >= P.peekAt) this.everPeek = true;
+    const st = v >= P.peekAt ? 'peek' : v >= P.restlessAt ? 'restless' : v >= P.warnAt ? 'stir' : 'calm';
+    if (st !== this.stage) { const prev = this.stage; this.stage = st; this.emit('stage', st, prev); }
+  }
+  fail() {
+    if (this.failed) return;
+    this.failed = true; this.value = 100; this.max = 100; this.stage = 'awake';
+    this.owner.notice();
+    this.emit('stage', 'awake'); this.emit('fail');
+  }
+}
+
+/* ---------- 白天的任務規則 ---------- */
+class DayMission extends MissionManager {
+  sunAt(level, x, y) {
+    return this.def.sunZones.find(z => z.level === level && ((x - z.x) / z.rx) ** 2 + ((y - z.y) / z.ry) ** 2 <= 1) || null;
+  }
+  update(dt, ctx) {
+    if (this.state !== 'active') return;
+    this.elapsed += dt;
+    const sun = !ctx.busy && this.sunAt(ctx.level, ctx.x, ctx.y);
+    if (sun) this.complete('findSun');
+    if (this.isDone('findSun') && !this.isDone('nap')) {
+      if (sun && !ctx.moving) {
+        this.napT += dt;
+        this.emit('napProgress', this.napT, this.def.napSeconds * 1000);
+        if (this.napT >= this.def.napSeconds * 1000) { this.complete('nap'); this.finish('success', ctx.alert); }
+      } else if (this.napT > 0) { this.napT = 0; this.emit('napReset'); }
+    }
+  }
+  get napping() { return this.state === 'active' && this.isDone('findSun') && !this.isDone('nap') && this.napT > 0; }
+  result(alert) {
+    const R = this.def.rewards, T = this.def.titles, lines = [];
+    let total = 0, title = null;
+    if (this.state === 'success') {
+      lines.push(['完成任務', R.base]); total += R.base;
+      if (alert && !alert.everSeenMoving && !alert.everRestless) { lines.push(['一次都沒被主人看到在動', R.quiet]); total += R.quiet; }
+      else if (alert && !alert.everPeek) { lines.push(['主人沒有起疑', R.calm]); total += R.calm; }
+      for (const b of this.bonus) if (b.done) { lines.push([b.text, b.points]); total += b.points; }
+      title = this.bonus.every(b => b.done) ? T.all : this.isDone('pencup') ? T.pencup
+        : alert && !alert.everSeenMoving && !alert.everRestless ? T.quiet : T.base;
+    }
+    return { state: this.state, lines, total, title, seconds: Math.round(this.elapsed / 1000) };
+  }
+}
+
+/* ---------- 白天的介面：沒有近景圓；畫陽光範圍和睡覺進度 ---------- */
+class DayHUD extends MissionHUD {
+  buildLens() { this.lensParts = []; }
+  drawLens() {}
+  drawFeet(cat) {
+    const m = this.m, g = this.feetG.clear(), ng = this.napG.clear();
+    this.sunLabels = this.sunLabels || m.def.sunZones.map(z => this.text(z.x, z.y - z.ry - 28, z.label, 19, '#fffaf3', true, 7001).setOrigin(0.5).setStroke('#8a5a2a', 4));
+    const show = m.state === 'active' && !m.isDone('nap');
+    m.def.sunZones.forEach((z, i) => {
+      const pulse = 0.35 + 0.25 * Math.sin(this.t / 300 + i);
+      if (show) g.lineStyle(3, 0xfff0b8, pulse + 0.25).strokeEllipse(z.x, z.y, z.rx * 2, z.ry * 2);
+      this.sunLabels[i].setVisible(show && !m.napping);
+    });
+    if (m.napT > 0 && m.state === 'active') {
+      const s = cat.sprite, k = Math.min(1, m.napT / (m.def.napSeconds * 1000));
+      const cx = s.x, cy = s.y - s.displayHeight * 0.5, r = 50;
+      ng.lineStyle(7, 0x2a2238, 0.35).strokeCircle(cx, cy, r);
+      ng.lineStyle(7, 0xfff3d6, 1).beginPath().arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k, false).strokePath();
+      this.napZTimer -= 16;
+      if (this.napZTimer <= 0) {
+        this.napZTimer = 520;
+        const zz = this.text(cx + 18, cy - 34, 'z', 20, '#fffaf3', true, 7002);
+        this.s.tweens.add({ targets: zz, x: zz.x + 18, y: zz.y - 34, alpha: 0, duration: 1300, onComplete: () => zz.destroy() });
+      }
+    }
+  }
+  showWakeCloseup(onReady) {
+    this.s.time.delayedCall(1400, () => { this.dim(); onReady && onReady({ y: this.H / 2 - 80 }); });
+  }
+}
+
+/* ---------- 接到 BedroomScene 上 ---------- */
+Object.assign(BedroomScene.prototype, {
+  preloadDay() {
+    const D = window.SUNLIGHT_DAY_INLINE, O = D.meta.owner;
+    if (this.textures.exists('dayowner')) return;
+    this.load.spritesheet('dayowner', D.images.owner, { frameWidth: O.w, frameHeight: O.h });
+    this.load.image('day_cup_patch', D.images.cup_patch);
+    this.load.image('day_pencup', D.images.pencup);
+  },
+
+  setupDayMission() {
+    const D = window.SUNLIGHT_DAY_INLINE, P = this.alertParams = JSON.parse(JSON.stringify(DAY_ALERT));
+    this.ended = false; this.endReady = false;
+    this.owner = new DeskOwner(this, D.meta.owner);
+    // 筆筒：撥倒前畫在主人圖層裡；撥倒後蓋一塊「沒有筆筒」的補丁，筆筒變成會掉下去的物件
+    this.penCupDone = false;
+    // 床上的陽光（背景沒有畫，程式畫一塊柔和的光）
+    const bz = this.cfg.missions[0].sunZones.find(z => z.draw);
+    if (bz) {
+      if (!this.textures.exists('day_sun')) {
+        const t = this.textures.createCanvas('day_sun', 256, 128), c = t.getContext();
+        const gr = c.createRadialGradient(128, 64, 4, 128, 64, 128);
+        gr.addColorStop(0, 'rgba(255,236,170,0.75)'); gr.addColorStop(0.6, 'rgba(255,226,150,0.35)'); gr.addColorStop(1, 'rgba(255,220,140,0)');
+        c.save(); c.scale(1, 0.5); c.fillStyle = gr; c.fillRect(0, 0, 256, 256); c.restore(); t.refresh();
+      }
+      this.sunGlow = this.add.image(bz.x, bz.y, 'day_sun').setDisplaySize(bz.rx * 2.6, bz.ry * 2.6).setDepth(0.6).setBlendMode(Phaser.BlendModes.ADD);
+      this.tweens.add({ targets: this.sunGlow, alpha: 0.7, duration: 2400, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+    }
+    this.setupNap();
+    this.alertSys = new DayAlert(P, this.owner);
+    this.missionMgr = new DayMission(this.cfg.missions[0]);
+    this.hud = new DayHUD(this, { mission: this.missionMgr, alert: this.alertSys, params: { ...P, lens: { x: 0, y: 0, rCalm: 1, rAlert: 1 } }, W: this.VW, H: this.VH, portrait: this.portrait });
+    this.hud.cardTitle.setText(this.cfg.missions[0].cardTitle);
+
+    this.owner.on('pause', () => { if (!this.ended) this.showToast('⌨️ 主人停下來了……'); });
+    this.owner.on('turn', () => { if (!this.ended) this.showToast('👀 主人回頭了！別動'); });
+    this.alertSys.on('fail', () => {
+      this.missionMgr.fail(this.alertSys);
+      this.endMission();
+      this.owner.once('noticeComplete', () => {
+        this.hud.dim();
+        this.hud.showFail(this.missionMgr.result(this.alertSys), this.VH / 2 - 80);
+        this.endReady = true;
+      });
+    });
+    this.missionMgr.on('step', st => {
+      const s = this.cat.sprite;
+      if (st.id === 'findSun') this.hud.float(s.x, s.y - 110, '✓ 好溫暖，安靜睡一下');
+    });
+    this.missionMgr.on('napReset', () => this.hud.float(this.cat.sprite.x, this.cat.sprite.y - 110, '動了一下，重來', '#ffd9c2', 22));
+    this.missionMgr.on('success', r => {
+      this.endMission();
+      this.time.delayedCall(500, () => { this.hud.showSuccess(r); this.endReady = true; });
+    });
+  },
+
+  knockPenCup() {
+    if (this.penCupDone || !this.missionMgr.completeBonus('pencup')) { this.showToast('筆筒已經掉下去了'); return; }
+    this.penCupDone = true;
+    const D = window.SUNLIGHT_DAY_INLINE.meta, c = D.pencup;
+    this.cat.facingLeft = c.x < this.cat.sprite.x;
+    this.owner.patch = this.add.image(D.cupPatch.x, D.cupPatch.y, 'day_cup_patch').setOrigin(0).setDepth(this.owner.img.depth + 0.001);
+    const cup = this.add.image(c.x, c.y, 'day_pencup').setOrigin(0.5, 1).setDepth(c.y);
+    const x0 = c.x, y0 = c.y, x1 = c.x + 30, y1 = 505;
+    this.tweens.addCounter({ from: 0, to: 1, duration: 560, ease: 'Linear',
+      onUpdate: tw => { const t = tw.getValue(); cup.setPosition(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t * t - 26 * Math.sin(Math.PI * t)).setAngle(100 * t).setDepth(cup.y); },
+      onComplete: () => {
+        cup.setAngle(92).setDepth(y1);
+        for (let i = 0; i < 4; i++) {                      // 散開的鉛筆
+          const p = this.add.rectangle(x1 + Phaser.Math.Between(-30, 34), y1 + Phaser.Math.Between(-6, 10), 26, 4, 0xf0b23a).setAngle(Phaser.Math.Between(-60, 60)).setDepth(y1 + 1);
+          p.setStrokeStyle(1, 0x8a5a20, 0.8);
+        }
+        this.alertSys.bump(this.alertParams.gain.pencup, 'pencup');
+        this.owner.lookNow();
+        this.hud.float(x1, y1 - 60, '喀啦啦！', '#fffaf3', 34);
+        this.cameras.main.shake(200, 0.005);
+      } });
+  },
+
+  /** 逗貓棒：叼著走，到貓爬架任一層放下 */
+  carryWand(toy) {
+    if (this.wand) return;
+    this.wand = toy; toy.carried = true; toy.vx = toy.vy = 0;
+    this.hud.float(this.cat.sprite.x, this.cat.sprite.y - 110, '叼起來了！帶到貓爬架', '#fffaf3', 22);
+  },
+  updateWand() {
+    const t = this.wand; if (!t || !t.carried) return;
+    const s = this.cat.sprite, left = this.cat.facingLeft;
+    t.x = s.x + (left ? -24 : 24) * s.scaleX; t.y = s.y - s.displayHeight * 0.42;
+    t.spr.setPosition(t.x, t.y).setAngle(left ? 160 : 20).setFlipX(false).setScale(0.32).setDepth(s.depth + 1).setVisible(s.visible);
+    t.shadow.setVisible(false);
+    if (!this.busy && /^tower_/.test(this.level)) {
+      t.carried = false; this.wand = null;
+      t.spr.setAngle(0).setScale(0.36).setDepth(s.depth - 1);
+      this.missionMgr.completeBonus('wand');
+      this.hud.float(s.x, s.y - 110, '★ 逗貓棒放回貓爬架了', '#ffe6a8', 24);
+      t.parked = true;
+    }
+  },
+
+  updateDayMission(dt) {
+    const cat = this.cat, s = cat.sprite;
+    const hidden = this.level === 'tower_1' || this.level === 'pet_bed' || (this.sil && this.sil.visible);
+    this.missionMgr.update(dt, { level: this.level, x: s.x, y: s.y, moving: cat.moving, busy: this.busy, alert: this.alertSys });
+    this.alertSys.update(dt, { moving: cat.moving, sneak: this.isSneaking(), onDesk: this.level === 'desk', hidden, busy: this.busy });
+    // 阿光在書桌、椅子後面時，主人圖層要蓋在阿光上面（不然空椅子的遮擋圖會蓋住主人）
+    const behind = this.occluders.some(o => o.img.visible && (o.overlay === 'chair' || o.overlay === 'desk'));
+    this.owner.img.setDepth(behind ? 5001 : 0.5);
+    if (this.owner.patch) this.owner.patch.setDepth(this.owner.img.depth + 0.001);
+    this.updateNap();
+    this.updateWand();
+    this.hud.update(dt, cat, false, this.levelLabel(this.level));
+  },
+});

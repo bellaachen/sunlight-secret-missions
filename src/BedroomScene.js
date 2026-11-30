@@ -67,6 +67,8 @@ class BedroomScene extends Phaser.Scene {
   constructor() { super('BedroomScene'); }
 
   preload() {
+    this.day = !!(window.SSM_LEVEL && window.SSM_LEVEL.time === 'day' && window.SUNLIGHT_DAY_INLINE && typeof DeskOwner !== 'undefined');
+    if (this.day) this.preloadDay();   // 白天：書桌前的主人、筆筒（src/DayMode.js）
     preloadSunLight(this);
     preloadOwner(this);
     if (typeof Interactables !== 'undefined') Interactables.preload(this);   // 房間互動（只有 dev.html 有載入）
@@ -237,6 +239,7 @@ class BedroomScene extends Phaser.Scene {
 
   /* ---------- 第一關：任務 + 警覺值（規則在 MissionManager／AlertSystem，畫面在 MissionHUD） ---------- */
   setupMission() {
+    if (this.day) { this.setupDayMission(); return; }
     createOwnerAnimations(this);
     const d = OWNER_MISSION_DEFAULTS, c = this.cfg.ownerMission || {};
     const P = this.alertParams = { ...d, ...c, gain: { ...d.gain, ...(c.gain || {}) }, decay: { ...d.decay, ...(c.decay || {}) },
@@ -388,6 +391,7 @@ class BedroomScene extends Phaser.Scene {
   }
 
   updateMission(dt) {
+    if (this.day) { this.updateDayMission(dt); return; }
     const cat = this.cat, s = cat.sprite, P = this.alertParams;
     const onBed = this.level === 'bed' && !this.busy;
     this.missionMgr.update(dt, { level: this.level, x: s.x, y: s.y, moving: cat.moving, busy: this.busy, alert: this.alertSys });
@@ -562,6 +566,7 @@ class BedroomScene extends Phaser.Scene {
     if (act.kind === 'interact') {
       if (this.props && this.props.perform(act)) return;
       if (act.zone && act.zone.id === 'water') this.knockCup();
+      else if (act.zone && act.zone.id === 'pencup' && this.day) this.knockPenCup();
       else this.showToast('🐾 ' + act.label);
       return;
     }
@@ -706,7 +711,7 @@ class BedroomScene extends Phaser.Scene {
     if (this.ended) {
       if (this.endReady && Phaser.Input.Keyboard.JustDown(k.SPACE)) { this.scene.restart(); return; }
       this.bubble.setVisible(false); this.ring.setVisible(false);
-      this.bar.setText(this.touch && this.endReady ? '點一下畫面重新開始' : this.missionMgr.state === 'success' ? '任務完成' : '主人醒來了…'); const bw0 = this.bar.width + 56;
+      this.bar.setText(this.touch && this.endReady ? '點一下畫面重新開始' : this.missionMgr.state === 'success' ? '任務完成' : (this.missionMgr.def.failBar || '主人醒來了…')); const bw0 = this.bar.width + 56;
       this.barBg.clear().fillStyle(0x3b2620, 0.72).fillRoundedRect(this.VW / 2 - bw0 / 2, this.barY, bw0, 52, 26);
       this.drawDebug([]);
       return;
@@ -817,7 +822,7 @@ class BedroomScene extends Phaser.Scene {
     (cfg.lockedHints || []).forEach(h => g.lineStyle(1.5, 0xb9a6ff, 0.7).strokeCircle(h.x, h.y, h.radius));
     Object.values(cfg.levels).forEach(l => l.land && [].concat(l.land).forEach(p => g.fillStyle(0xff6ad5, 1).fillCircle(p.x, p.y, 6)));
     // 主人臉部附近（在這裡走動，警覺值上升較快）
-    if (this.alertParams) {
+    if (this.alertParams && !this.day) {
       const P = this.alertParams, z = this.missionMgr.def.feetZone;
       g.lineStyle(2, 0xffd36a, 0.9).strokeCircle(P.face.x, P.face.y, P.face.radius);
       g.lineStyle(1.5, 0xffd36a, 0.5).strokeCircle(P.face.x, P.face.y, P.nearOwnerRadius);

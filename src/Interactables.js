@@ -19,6 +19,14 @@ class Interactables {
     const s = this.s = scene, C = this.C = window.SUNLIGHT_INTERACT_INLINE.config, cfg = s.cfg;
     this.inject(cfg);
 
+    this.deskOcc = null;
+    this.toysOnly = !!s.day;                         // 白天：書桌主人在用，只留地上的玩具
+    if (!this.toysOnly) this.buildDesk();
+    this.buildToys();
+  }
+
+  buildDesk() {
+    const s = this.s, C = this.C;
     /* ---- 書桌 ---- */
     this.state = { laptop: 'o', lamp: 's' };
     const D = C.desk, sx = D.w / s.textures.get('ix_desk_o_s').getSourceImage().width;
@@ -42,6 +50,10 @@ class Interactables {
     const M = C.dim;
     this.dim = s.add.image(M.x, M.y, 'ix_dim').setDisplaySize(M.rx * 2, M.ry * 2).setDepth(0.46).setAlpha(0);
 
+  }
+
+  buildToys() {
+    const s = this.s, C = this.C;
     /* ---- 地毯和玩具 ---- */
     const R = C.rug, rs = R.w / s.textures.get('ix_rug_no_toys').getSourceImage().width;
     this.rug = s.add.image(R.x, R.y, 'ix_rug_no_toys').setOrigin(0).setScale(rs).setDepth(0.44);
@@ -72,6 +84,7 @@ class Interactables {
     const c = this.s.cat.sprite;
     let best = null;
     for (const t of this.toys) {
+      if (t.carried || t.parked) continue;
       const d = Math.hypot(t.x - c.x, t.y - c.y);
       if (d < t.reach && (!best || d < best.d)) best = { t, d };
     }
@@ -85,6 +98,7 @@ class Interactables {
   }
 
   perform(act) {
+    if (act.toy && this.toysOnly && act.toy.id === 'feather' && this.s.carryWand) { this.s.carryWand(act.toy); return true; }
     if (act.toy) { this.pushToy(act.toy); return true; }
     const id = act.zone && act.zone.id;
     if (id === 'laptop') { this.closeLaptop(); return true; }
@@ -167,6 +181,7 @@ class Interactables {
   update(dt) {
     const sec = dt / 1000, k = Math.exp(-this.C.friction * sec);
     for (const t of this.toys) {
+      if (t.carried || t.parked) continue;
       const sp = Math.hypot(t.vx, t.vy);
       if (sp < 14) { t.vx = t.vy = 0; continue; }
       let nx = t.x + t.vx * sec, ny = t.y + t.vy * sec;
@@ -181,11 +196,12 @@ class Interactables {
       else t.ang += t.dir * t.spin * (sp / t.speed) * sec;                            // 魚、逗貓棒：原地打轉
     }
     this.syncToys();
-    if (this.deskOcc) this.deskFront.setVisible(this.deskOcc.img.visible && this.deskKey() !== 'ix_desk_o_s');
+    if (this.deskOcc && this.deskFront) this.deskFront.setVisible(this.deskOcc.img.visible && this.deskKey() !== 'ix_desk_o_s');
   }
 
   syncToys() {
     for (const t of this.toys) {
+      if (t.carried || t.parked) continue;
       t.spr.setPosition(t.x, t.y).setDepth(t.y + t.h * 0.22);
       if (t.roll) t.spr.setAngle(t.ang);                  // 毛線球：整顆在畫面上滾
       else {
