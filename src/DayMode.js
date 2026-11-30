@@ -364,7 +364,7 @@ Object.assign(BedroomScene.prototype, {
         }
         this.alertSys.bump(this.alertParams.gain.pencup, 'pencup');
         this.owner.lookNow();
-        this.hud.float(x1, y1 - 60, '喀啦啦！', '#fffaf3', 34);
+        this.hud.float(x1, y1 - 60, '喀啦啦！', '#fffaf3', 34); window.SSMAudio && SSMAudio.sfx('cup', 0.8);
         this.cameras.main.shake(200, 0.005);
       } });
   },

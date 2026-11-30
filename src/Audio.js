@@ -5,10 +5,13 @@
  *   bgm_title.mp3   Sun Light's Secret Mission   標題／選貓／選關
  *   bgm_night.mp3   Tiny Trouble Tread           臥室・夜晚
  *   bgm_day.mp3     A Little Sunshine            臥室・白天
+ *   amb_snore.mp3   主人睡覺的呼吸聲（夜晚，主人還睡得熟時循環）
  *   amb_alert.mp3   警戒值上升時循環（停止上升約 0.8 秒後淡出）
  *   sfx_purr_1/2    呼嚕（阿光睡著時循環，兩段輪流）
  *   sfx_meow.mp3    喵（選貓時換一隻）
  *   sfx_clear.mp3   任務通關
+ *   sfx_cup.mp3     玻璃杯掉下去（水杯；筆筒也用這個）
+ *   sfx_lamp.mp3    檯燈倒下
  *
  * 瀏覽器規定要先點一下畫面才能出聲：還不能播的會先記著，第一次點擊／按鍵時補播。
  * 右上角 🔊 按鈕可以靜音，記在 localStorage（ssm_sound）。切到別的 App／分頁會自動暫停。
@@ -17,10 +20,10 @@ const SSMAudio = (() => {
   const BASE = 'assets/audio/';
   const FILES = {
     title: 'bgm_title.mp3', night: 'bgm_night.mp3', day: 'bgm_day.mp3',
-    alert: 'amb_alert.mp3', purr1: 'sfx_purr_1.mp3', purr2: 'sfx_purr_2.mp3',
+    alert: 'amb_alert.mp3', snore: 'amb_snore.mp3', cup: 'sfx_cup.mp3', lamp: 'sfx_lamp.mp3', purr1: 'sfx_purr_1.mp3', purr2: 'sfx_purr_2.mp3',
     meow: 'sfx_meow.mp3', clear: 'sfx_clear.mp3',
   };
-  const VOL = { bgm: 0.32, alert: 0.4, purr: 0.55, meow: 0.7, clear: 0.8 };
+  const VOL = { bgm: 0.32, alert: 0.4, snore: 0.5, cup: 0.8, lamp: 0.8, purr: 0.55, meow: 0.7, clear: 0.8 };
   const KEY = 'ssm_sound';
 
   let muted = false;

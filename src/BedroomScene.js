@@ -344,7 +344,7 @@ class BedroomScene extends Phaser.Scene {
     if (!this.missionMgr.completeBonus('cup')) { this.showToast('水杯已經倒了'); return; }
     this.alertSys.bump(this.alertParams.gain.cup, 'cup');
     const C = this.cfg.cup, cup = this.cup;
-    if (!cup) { this.hud.float(C ? C.stand.x : 1495, 440, '喀啷！', '#fffaf3', 34); this.cameras.main.shake(180, 0.004); return; }
+    if (!cup) { window.SSMAudio && SSMAudio.sfx('cup'); this.hud.float(C ? C.stand.x : 1495, 440, '喀啷！', '#fffaf3', 34); this.cameras.main.shake(180, 0.004); return; }
     // 倒下（逐格）＋往前掉到床頭櫃前的地板（拋物線），落地才「喀啷」
     cup.play('cup_fall');
     const x0 = cup.x, y0 = cup.y, x1 = C.floor.x, y1 = C.floor.y;
@@ -354,7 +354,7 @@ class BedroomScene extends Phaser.Scene {
         cup.stop().setFrame(7).setDepth(y1);
         this.spill.setPosition(x1 - 34, y1 + 2).setAlpha(0).setScale(C.spillScale * 0.5).setVisible(true);
         this.tweens.add({ targets: this.spill, alpha: 0.9, scale: C.spillScale, duration: 700, ease: 'Quad.Out' });
-        this.hud.float(x1, y1 - 70, '喀啷！', '#fffaf3', 34);
+        this.hud.float(x1, y1 - 70, '喀啷！', '#fffaf3', 34); window.SSMAudio && SSMAudio.sfx('cup');
         this.cameras.main.shake(180, 0.004);
       } });
   }
@@ -696,6 +696,7 @@ class BedroomScene extends Phaser.Scene {
     const v = this.alertSys.value, now = this.time.now;
     if (this.audioAlertV !== undefined && v > this.audioAlertV + 0.001) this.audioAlertT = now;
     this.audioAlertV = v;
+    A.loop('snore', !this.day && st === 'active' && (this.alertSys.stage === 'calm' || this.alertSys.stage === 'stir'));
     A.loop('alert', st === 'active' && now - (this.audioAlertT || -9999) < 800);
     if (st !== this.audioState) {
       if (st === 'success') A.sfx('clear');
