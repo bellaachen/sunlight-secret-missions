@@ -4,6 +4,7 @@
  *   主任務：找到一塊陽光 → 在陽光裡睡午覺 N 秒（地板窗前那塊、床上那塊）
  *   ★ 把主人的筆筒撥下去（只能從床跳上書桌右邊，就在主人旁邊）
  *   ★ 把玩具叼到床上玩（地毯上的魚、毛線球、逗貓棒，E 叼起來，跳上床就會放下來玩）
+ *   ★ 踩主人的鍵盤 · ★ 躺在主人的鍵盤上 · ★ 把主人的電腦闔起來（書桌左半邊，從書櫃頂端下來）
  *
  *   警覺值：主人回頭時還在動 → 大漲；在書桌上被看到 → 一直漲；撥倒筆筒 → 一口氣漲＋主人馬上回頭
  *           主人打字時不會注意到你；警覺值越高，回頭越頻繁
@@ -27,6 +28,9 @@ const DAY_MISSION = {
   bonus: [
     { id: 'pencup', text: '把主人的筆筒撥下去', points: 60 },
     { id: 'wand', text: '把玩具叼到床上玩', points: 40 },
+    { id: 'keyboard', text: '踩主人的鍵盤', points: 30 },
+    { id: 'kbnap', text: '躺在主人的鍵盤上', points: 50 },
+    { id: 'laptop', text: '把主人的電腦闔起來', points: 40 },
   ],
   feetZone: { x: -999, y: -999, rx: 1, ry: 1 },
 };
@@ -55,17 +59,26 @@ function ssmApplyDay() {
   L.land = { x: 520, y: 640 };
   L.exitApproach = { floor: { x: 545, y: 392, radius: 40 }, bed: { x: 965, y: 322, radius: 44 } };
   L.exitTarget = Object.assign({}, L.exitTarget, { bed: { x: 990, y: 505 } });
-  // 主人坐的地方不能走（書桌分成左右兩塊：左邊從書櫃頂端下來，右邊從床跳上來）
+  // 書桌：左半邊（鍵盤、筆電前面）從書櫃頂端下來，右半邊從床跳上來；主人坐的地方不能走（Bella 在編輯模式調整過）
+  L.walk.polygon = [[574, 407], [705, 384], [1022, 318], [1000, 298], [805, 312], [704, 340], [487, 372]];
   L.walk.blocked = [
-    [[574, 378], [619, 373], [622, 350], [565, 353]],      // 檯燈
-    [[628, 395], [640, 300], [858, 288], [858, 392]],      // 主人（筆電、手、頭）
-    [[870, 285], [962, 282], [962, 318], [870, 322]],      // 書
+    [[574, 378], [619, 373], [622, 350], [565, 353]],                              // 檯燈
+    [[724, 386], [741, 329], [704, 243], [784, 211], [845, 283], [858, 392]],      // 主人
+    [[870, 285], [962, 282], [962, 318], [870, 322]],                              // 書
   ];
+  cfg.blockedFloorPolygons[1] = [[480, 525], [584, 516], [745, 595], [756, 525], [901, 491], [656, 529], [595, 585], [480, 562]];   // 書桌＋坐著主人的椅子
   cfg.levels.bed.jumpLabel = '跳到床上';
   cfg.zones.push({ id: 'desk_from_bed', type: 'jump', label: '跳上書桌（主人旁邊！）', point: { x: 960, y: 330 }, radius: 40,
     requires: ['bed'], approachFrom: { bed: { x: 935, y: 505, radius: 60 } }, target: { x: 958, y: 324 }, level: 'desk' });
   cfg.zones.push({ id: 'pencup', type: 'interact', label: '撥倒主人的筆筒（★加分，超吵）', point: { x: 853, y: 330 }, radius: 40,
     requires: ['desk'], approachFrom: { desk: { x: 895, y: 330, radius: 42 } } });
+  // 鍵盤、筆電（主人圖層裡的筆電在 (645–745, 285–372)）
+  cfg.zones.push({ id: 'kb_stomp', type: 'interact', bonus: 'keyboard', label: '踩主人的鍵盤（★加分）', point: { x: 695, y: 360 }, radius: 30,
+    requires: ['desk'], approachFrom: { desk: { x: 695, y: 376, radius: 32 } } });
+  cfg.zones.push({ id: 'kb_nap', type: 'interact', bonus: 'kbnap', label: '躺在鍵盤上（★加分）', point: { x: 695, y: 360 }, radius: 30,
+    requires: ['desk'], approachFrom: { desk: { x: 695, y: 376, radius: 32 } } });
+  cfg.zones.push({ id: 'laptop_close', type: 'interact', bonus: 'laptop', label: '把電腦闔起來（★加分）', point: { x: 680, y: 320 }, radius: 30,
+    requires: ['desk'], approachFrom: { desk: { x: 650, y: 366, radius: 26 } } });
   cfg.lockedHints = [{ zone: 'desk', x: 750, y: 640, radius: 150, text: '主人坐在椅子上——書桌要從書櫃頂端，或從床上跳過去' }];
   delete cfg.cup;
   cfg.missions = [JSON.parse(JSON.stringify(DAY_MISSION))];
@@ -93,7 +106,7 @@ class DeskOwner extends Phaser.Events.EventEmitter {
     this.nextLook = this.lookGap(0);
   }
   lookGap(v) { return (4200 + Math.random() * 4200) * (1 - Math.min(0.55, v / 160)); }   // 警覺值越高越常回頭
-  show(name) { this.img.setFrame(this.idx[name]); if (this.patch) this.patch.setVisible(name.startsWith('type') || name === 'look_00'); }
+  show(name) { this.img.setTexture(this.s.laptopClosed && this.s.textures.exists('dayowner_closed') ? 'dayowner_closed' : 'dayowner', this.idx[name]); if (this.patch) this.patch.setVisible(name.startsWith('type') || name === 'look_00'); }
   lookNow() { if (this.state === 'type' || this.state === 'pause') { this.state = 'turn'; this.t = 0; this.emit('turn'); } }
   notice() { this.state = 'notice'; this.t = 0; this.watching = true; }
 
@@ -263,6 +276,7 @@ Object.assign(BedroomScene.prototype, {
     this.load.spritesheet('dayowner', D.images.owner, { frameWidth: O.w, frameHeight: O.h });
     this.load.image('day_cup_patch', D.images.cup_patch);
     this.load.image('day_pencup', D.images.pencup);
+    if (D.images.owner_closed) this.load.spritesheet('dayowner_closed', D.images.owner_closed, { frameWidth: O.w, frameHeight: O.h });
   },
 
   setupDayMission() {
@@ -334,6 +348,50 @@ Object.assign(BedroomScene.prototype, {
       } });
   },
 
+  /* ---------- 鍵盤、電腦 ---------- */
+  stompKeyboard() {
+    if (!this.missionMgr.completeBonus('keyboard')) return;
+    const cat = this.cat, s = cat.sprite, y0 = s.y;
+    this.busy = true; cat.manual = true;
+    const junk = ['ㄈㄈㄈㄈ', 'asdfgh', 'jjjjjj;', '；；；；', 'ㄅㄆㄇ', 'kkkkk'];
+    this.tweens.addCounter({ from: 0, to: 3, duration: 900, ease: 'Linear',
+      onUpdate: tw => { const t = tw.getValue() % 1; s.setY(y0 - 14 * 4 * t * (1 - t)); },
+      onComplete: () => { s.setY(y0); cat.manual = false; this.busy = false; } });
+    for (let i = 0; i < 3; i++) this.time.delayedCall(i * 300 + 120, () => {
+      this.hud.float(690 + Phaser.Math.Between(-26, 26), 300 - i * 8, Phaser.Utils.Array.GetRandom(junk), '#dff0ff', 22);
+    });
+    this.alertSys.bump(14, 'keyboard');
+    this.time.delayedCall(700, () => { if (!this.ended) { this.showToast('主人：「欸？怎麼一直打出亂碼……」'); this.owner.lookNow(); } });
+  },
+
+  napKeyboard() {
+    if (this.kbNap || this.missionMgr.isDone('kbnap')) return;
+    const cat = this.cat;
+    this.kbNap = true; cat.frozen = true;
+    this.hud.float(cat.sprite.x, cat.sprite.y - 110, '💤 鍵盤好溫暖……', '#fffaf3', 22);
+    // 主人的手被壓住了，沒辦法打字 → 很快就會回頭
+    this.time.delayedCall(1500, () => { if (this.kbNap && !this.ended) { this.showToast('主人：「我的鍵盤……？」'); this.owner.lookNow(); } });
+    this.time.delayedCall(3500, () => {
+      if (!this.kbNap) return;
+      this.kbNap = false;
+      if (this.ended) return;
+      cat.frozen = false;
+      if (this.missionMgr.completeBonus('kbnap')) this.hud.float(cat.sprite.x, cat.sprite.y - 110, '★ 在鍵盤上睡了一下', '#ffe6a8', 24);
+    });
+  },
+
+  closeLaptopDay() {
+    if (this.laptopClosed || !this.missionMgr.completeBonus('laptop')) return;
+    this.laptopClosed = true;                       // 主人圖層換成「筆電闔上」的版本（dayowner_closed）
+    this.cat.facingLeft = false;
+    this.hud.float(690, 320, '啪！', '#fffaf3', 32);
+    this.cameras.main.shake(110, 0.002);
+    this.alertSys.bump(20, 'laptop');
+    this.owner.lookNow();
+    // 主人轉回去之後會把電腦打開，繼續打字
+    this.owner.once('back', () => { this.laptopClosed = false; if (!this.ended) this.showToast('主人把電腦打開了……'); });
+  },
+
   /** 玩具：叼著走，跳上床就放下來玩（一次叼一個） */
   carryWand(toy) {
     if (this.wand) { this.showToast('嘴巴已經叼著一個了，先帶到床上'); return; }
@@ -361,7 +419,7 @@ Object.assign(BedroomScene.prototype, {
     const cat = this.cat, s = cat.sprite;
     const hidden = this.level === 'tower_1' || this.level === 'pet_bed' || (this.sil && this.sil.visible);
     this.missionMgr.update(dt, { level: this.level, x: s.x, y: s.y, moving: cat.moving, busy: this.busy, alert: this.alertSys });
-    this.alertSys.update(dt, { moving: cat.moving, sneak: this.isSneaking(), onDesk: this.level === 'desk', hidden, busy: this.busy });
+    this.alertSys.update(dt, { moving: cat.moving, sneak: this.isSneaking(), onDesk: this.level === 'desk', hidden, busy: this.busy && !this.kbNap });
     // 阿光在書桌、椅子後面時，主人圖層要蓋在阿光上面（不然空椅子的遮擋圖會蓋住主人）
     const behind = this.occluders.some(o => o.img.visible && (o.overlay === 'chair' || o.overlay === 'desk'));
     this.owner.img.setDepth(behind ? 5001 : 0.5);

@@ -54,6 +54,17 @@ cs, _ = cv2.findContours(cm, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE); cv2.draw
 cup = Image.fromarray(cv2.cvtColor(f0[cy0:cy1, cx0:cx1], cv2.COLOR_BGR2RGB)).convert("RGBA")
 cup.putalpha(Image.fromarray(cv2.GaussianBlur(cm, (0, 0), 0.8)))
 
+# 筆電闔上的版本：references/owner_day/frames/<格>_closed.png（GPT 畫的，同一張底圖只把筆電闔上）
+# 還沒有的格先用原本的（畫面上看不出闔上，只有聲音和主人的反應）
+import os
+closed = Image.new("RGBA", (W * 4, H * 3), (0, 0, 0, 0))
+have_closed = []
+for i, n in enumerate(ORDER):
+    p = FR + n + "_closed.png"
+    if os.path.exists(p): have_closed.append(n)
+    f = Image.open(p if os.path.exists(p) else FR + n + ".png").convert("RGB").crop(BOX).convert("RGBA"); f.putalpha(am)
+    closed.paste(f, ((i % 4) * W, (i // 4) * H))
+
 B = "assets/bedroom_day/"
 ov = json.load(open(B + "overlays.json"))
 imgs = {"bedroom_full": webp(Image.open(B + "bedroom_full.webp").convert("RGB"))}
@@ -64,12 +75,14 @@ for k in ("rug_no_toys", "toy_fish", "toy_yarn", "toy_feather"):      # 地毯�
 imgs["owner"] = webp(sheet, 88)
 imgs["cup_patch"] = webp(patch)
 imgs["pencup"] = webp(cup)
+if have_closed: imgs["owner_closed"] = webp(closed, 88)   # 沒有闔上的格就不放（遊戲會用原本的）
 meta = {
     "owner": {"x": CROP_X + x0, "y": CROP_Y + y0, "w": W, "h": H, "columns": 4, "frames": ORDER},
     "cupPatch": {"x": CROP_X + P[0], "y": CROP_Y + P[1]},
+    "closedFrames": have_closed,
     "pencup": {"x": CROP_X + (cx0 + cx1) / 2, "y": CROP_Y + cy1, "w": cx1 - cx0, "h": cy1 - cy0},
 }
 js = ("// 由 tools/build_day_inline.py 產生，勿手動編輯\n"
       "window.SUNLIGHT_DAY_INLINE=" + json.dumps({"images": imgs, "meta": meta}, separators=(",", ":")) + ";\n")
 open(B + "day_inline.js", "w").write(js)
-print("ok", len(js) // 1024, "KB")
+print("ok", len(js) // 1024, "KB", "closed:", have_closed)

@@ -380,7 +380,7 @@ class BedroomScene extends Phaser.Scene {
   updateNap() {
     const n = this.napSprite; if (!n) return;
     const s = this.cat.sprite, m = this.missionMgr;
-    const on = (m.napping || m.state === 'success') && !this.busy;
+    const on = (m.napping || m.state === 'success' || this.kbNap) && !this.busy;
     if (on && !n.visible) {
       // 原本的阿光坐姿約 79px 高（atlas idle），D 包坐姿約 100px → 乘 0.79 讓大小一致
       n.setScale(s.scaleY * 0.79).setPosition(s.x, s.y).setDepth(s.depth).setFlipX(false).setVisible(true).play('sun_curl');
@@ -482,6 +482,7 @@ class BedroomScene extends Phaser.Scene {
     for (const z of cfg.zones.filter(z => (z.requires || []).includes(lv))) {
       if (!this.inReach((z.approachFrom || {})[lv])) continue;
       if (z.type === 'interact' && this.props && this.props.isDone(z)) continue;   // 已經做過的（筆電闔上了、檯燈倒了）
+      if (z.type === 'interact' && this.day && (this.kbNap || (this.laptopClosed && z.id !== 'laptop_close'))) continue;
       const target = (z.targetFrom || {})[lv] || z.target;
       if (z.type === 'interact') items.push({ label: z.label, zone: z, kind: 'interact' });
       else up.push({ label: z.label, zone: z, to: z.level, target, kind: z.type });
@@ -497,6 +498,10 @@ class BedroomScene extends Phaser.Scene {
         const target = (L.exitTarget || {})[ex] || (z.targetFrom || {})[lv] || z.target;
         down.push({ label: cfg.levels[ex].jumpLabel || ('回到' + this.levelLabel(ex)), to: ex, target, kind: ex === 'tower_1' ? 'enter' : 'down' });
       }
+    }
+    if (items.length > 1) {                  // 同一個地方有好幾個互動：E 先做離最近、還沒做過的
+      const d = it => { const a = (it.zone && (it.zone.approachFrom || {})[lv]) || it.zone && it.zone.point; return a ? Phaser.Math.Distance.Between(s.x, s.y, a.x, a.y) : 0; };
+      items.sort((a, b) => d(a) - d(b));
     }
     return { up, down, items };
   }
@@ -567,6 +572,9 @@ class BedroomScene extends Phaser.Scene {
       if (this.props && this.props.perform(act)) return;
       if (act.zone && act.zone.id === 'water') this.knockCup();
       else if (act.zone && act.zone.id === 'pencup' && this.day) this.knockPenCup();
+      else if (act.zone && act.zone.id === 'kb_stomp' && this.day) this.stompKeyboard();
+      else if (act.zone && act.zone.id === 'kb_nap' && this.day) this.napKeyboard();
+      else if (act.zone && act.zone.id === 'laptop_close' && this.day) this.closeLaptopDay();
       else this.showToast('🐾 ' + act.label);
       return;
     }
