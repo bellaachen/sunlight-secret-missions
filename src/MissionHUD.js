@@ -42,7 +42,7 @@ class MissionHUD {
     this.cardTitle = this.text(46, 96 + this.cardDY, '🐾 今晚的秘密任務', 21, '#4a3328', true);
     this.cardCount = this.text(0, 98 + this.cardDY, '', 19, '#a07e68', true);
     this.cardName = this.text(46, 128 + this.cardDY, this.m.def.title, 25, '#3d2a22', true);
-    this.rows = this.m.steps.concat(this.m.bonus).map(() => this.text(0, 0, '', 19, '#4a3328'));
+    this.rows = this.m.steps.concat(this.m.bonus.filter(b => !b.minor)).map(() => this.text(0, 0, '', 19, '#4a3328'));
     this.cardParts = [this.cardG, this.cardTitle, this.cardCount, this.cardName, ...this.rows];
     this.pillParts = [this.pillG, this.pillText];
     this.cardAlpha = 1; this.pillAlpha = 1; this.cardOpen = 0;
@@ -87,7 +87,7 @@ class MissionHUD {
 
     this.cardG.clear().fillStyle(0xfffaf3, 0.94).fillRoundedRect(x, y, w, h, 20);
     this.cardCount.setText(`${stepNo} / ${m.steps.length}`).setX(x + w - 22 - this.cardCount.width);
-    m.steps.concat(m.bonus).forEach((s, i) => {
+    m.steps.concat(m.bonus.filter(b => !b.minor)).forEach((s, i) => {
       const ry = rowsY + i * rowH, isBonus = i >= m.steps.length, active = s === cur && m.state === 'active';
       const g = this.cardG;
       if (active) g.fillStyle(0xf3e4d2, 1).fillRoundedRect(x + 12, ry - 4, w - 24, rowH - 2, 10);

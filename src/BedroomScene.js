@@ -246,6 +246,8 @@ class BedroomScene extends Phaser.Scene {
       face: { ...d.face, ...(c.face || {}) }, lens: { ...d.lens, ...(c.lens || {}) } };
     // dev 版：在主人身邊停下來也會慢慢下降（公開版維持原本「不會下降」）
     if (window.SSM_DEV) P.decay.nearOwnerIdle = P.decay.onBedIdle;
+    // dev 版（PRD v1.0）：夜晚的加分任務只有「推倒小貓檯燈」，推的時候警覺值 +10
+    if (window.SSM_DEV) { this.cfg.missions[0].mainBonus = 'lamp'; if (this.props) this.props.C.gain.lamp = 10; ssmStripMinorLabels(this.cfg, 'lamp'); }
     this.ended = false; this.endReady = false;
     this.ownerArt = OWNER_ART[this.cfg.ownerArt] ? this.cfg.ownerArt : 'v1';
     this.owner = new OwnerSprite(this, P.lens.x, P.lens.y, { scale: 2, art: this.ownerArt, breath: true });
@@ -881,5 +883,15 @@ class BedroomScene extends Phaser.Scene {
       '紅=碰撞  綠線=牆  綠面=平台可走範圍',
       '青=往上觸發  粉圈=往下觸發  黃=落點  粉點=落地點  橘=遮擋圖',
     ].join('\n'));
+  }
+}
+
+/** dev 版：不是這關加分任務的互動，提示文字拿掉「★加分」 */
+function ssmStripMinorLabels(cfg, main) {
+  for (const z of cfg.zones || []) {
+    if (!z.label || !z.label.includes('★')) continue;
+    const b = z.bonus || (z.id === 'water' ? 'cup' : z.id);
+    if (b === main) continue;
+    z.label = z.label.replace(/★加分[，,、]?\s*/g, '').replace(/★/g, '').replace(/（\s*）/g, '').trim();
   }
 }

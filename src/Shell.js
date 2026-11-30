@@ -10,7 +10,7 @@
  *   - 還沒有登入系統：白天、夜晚都可以直接玩；登入、購買按鈕只會提示「製作中」
  *   - 進度存在這支手機的瀏覽器（localStorage 'ssm_save_v1'）
  *   - 遊戲本身維持現在的點擊移動玩法，不換成 Prototype 的「按住前進」
- *   - 「完成加分任務」那顆星：這關任何一個加分任務做到就算
+ *   - 每關一個加分任務（夜晚推倒小貓檯燈、白天撥下筆筒）；其他房間互動還能玩，但不算星星
  */
 const SSMShell = (() => {
   const CSS = `#ssm-shell{font-family:"Zen Maru Gothic","Noto Sans TC",system-ui,sans-serif;color:var(--ink)}
@@ -222,10 +222,10 @@ body.ssm-shell-open{overflow:hidden}
   };
   const LEVELS = {
     'bed-night': { name: '臥室・夜晚', time: 'night', main: '偷偷在主人腳邊睡覺', who: '主人在床上睡覺',
-      bonus: '推倒水杯、推倒檯燈、闔上筆電、把玩具撥出去，做到任何一個都算', reward: 'straw',
+      bonus: '跳上書桌推倒小貓檯燈', reward: 'straw',
       tip: '主人翻身、偷看的時候先別動，等她睡熟再走。' },
     'bed-day':   { name: '臥室・白天', time: 'day', main: '偷偷曬太陽睡午覺', who: '主人在書桌前工作',
-      bonus: '撥下筆筒、踩鍵盤、闔上電腦、抽衛生紙、把玩具帶到床上，做到任何一個都算', reward: 'beanie',
+      bonus: '把書桌上的筆筒推下去', reward: 'beanie',
       tip: '主人轉頭看過來的時候先別動，等她回去工作再走。' },
   };
   const ROOMS = [
@@ -509,7 +509,7 @@ body.ssm-shell-open{overflow:hidden}
     const lv = LEVELS[key], r = HATS[lv.reward], got = S.owned[lv.reward];
     openSheet(`<p style="margin:0;font-size:13px" class="muted">${lv.name}・${lv.who}</p>
       <h2 style="margin-top:-6px">${lv.main}</h2>
-      <div class="box" style="display:flex;align-items:center;gap:10px"><span style="width:48px;flex:none">${r.svg}</span><span><b>加分任務</b>　${lv.bonus}<br><span class="muted" style="font-size:12px">${got ? '已經拿過「' + r.name + '」了' : '第一次完成就送「' + r.name + '」'}・推東西會發出聲音，警戒值會上升</span></span></div>
+      <div class="box" style="display:flex;align-items:center;gap:10px"><span style="width:48px;flex:none">${r.svg}</span><span><b>加分任務</b>　${lv.bonus}<br><span class="muted" style="font-size:12px">${got ? '已經拿過「' + r.name + '」了' : '第一次完成就送「' + r.name + '」'}・推的時候警戒值 +10</span></span></div>
       <p style="margin:2px 0 -6px;font-size:14px;font-weight:700">每做到一項就拿一顆星</p>${checklist(null)}
       <p class="muted" style="margin:-4px 0 0;font-size:12px;font-family:'Noto Sans TC',sans-serif">警戒值看整關最高的數字；到 100 就被發現，任務失敗。</p>
       <button class="big" id="brief-go" style="margin:0">開始任務</button>`, () => { if (mode === 'game') resumeGame(); });
@@ -661,7 +661,7 @@ body.ssm-shell-open{overflow:hidden}
   function result(win) {
     const s = scene(); if (!s || !level) return;
     const c = cur(), key = level.key, lv = LEVELS[key];
-    const G = { peak: win ? Math.round(s.alertSys.max || 0) : 100, bonus: !!(s.missionMgr.bonus || []).some(b => b.done) };
+    const G = { peak: win ? Math.round(s.alertSys.max || 0) : 100, bonus: !!(s.missionMgr.bonus || []).some(b => b.done && !b.minor) };
     const card = $('#ssm-card', root);
     if (!win) {
       card.innerHTML = `<span class="ava" style="width:100px;height:100px;border:4px solid #E7A08A">${avaHTML(S.cat, c.hat)}</span>

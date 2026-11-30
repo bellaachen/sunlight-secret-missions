@@ -20,6 +20,7 @@ const DAY_MISSION = {
   successText: '在陽光裡睡著了 ☀️', failText: '被主人發現了！任務失敗', failBar: '被主人發現了…',
   steps: [{ id: 'findSun', text: '找到一塊陽光' }, { id: 'nap', text: '在陽光裡安靜睡午覺' }],
   napSeconds: 8,
+  mainBonus: 'pencup',   // dev 版：每關一個加分任務（PRD：把書桌上的筆筒推下去）
   sunZones: [
     { id: 'floor', level: 'floor', x: 700, y: 652, rx: 118, ry: 38, label: '☀ 窗前的陽光（主人背後）' },
     { id: 'bed', level: 'bed', x: 1215, y: 492, rx: 74, ry: 28, label: '☀ 床上的陽光', draw: true },
@@ -54,6 +55,8 @@ const DAY_ALERT = {
   warnAt: 25, restlessAt: 45, peekAt: 70, failAt: 100,
   gain: { seenMove: 70, onDeskSeen: 32, onDeskMove: 5, pencup: 38, land: 0, leave: 0, cup: 0 },
   sneakFactor: 0.55, decay: 6,
+  // dev 版照 PRD v1.0：主人「安全 3–5 秒 → 預告 1.5 秒 → 看過來 2 秒」；每秒增減如下（毫秒的是時間）
+  prd: { safeMin: 3000, safeMax: 5000, warn: 1500, look: 2000, moveSafe: 3, moveWarn: 10, moveLook: 35, still: 8, stillDelay: 1000, grace: 300, bonus: 10 },
   face: { x: -999, y: -999, radius: 1 }, nearOwnerRadius: 1, lens: { x: 0, y: 0, rCalm: 1, rAlert: 1 },
 };
 
@@ -123,7 +126,10 @@ class DeskOwner extends Phaser.Events.EventEmitter {
     this.state = 'type'; this.t = 0; this.watching = false;
     this.nextLook = this.lookGap(0);
   }
-  lookGap(v) { return (4200 + Math.random() * 4200) * (1 - Math.min(0.55, v / 160)); }   // 警覺值越高越常回頭
+  lookGap(v) {
+    if (window.SSM_DEV) { const Q = DAY_ALERT.prd; return Q.safeMin + Math.random() * (Q.safeMax - Q.safeMin); }   // PRD：固定節奏
+    return (4200 + Math.random() * 4200) * (1 - Math.min(0.55, v / 160));   // 警覺值越高越常回頭
+  }
   show(name) { this.img.setTexture(this.s.laptopClosed && this.s.textures.exists('dayowner_closed') ? 'dayowner_closed' : 'dayowner', this.idx[name]); if (this.patch) this.patch.setVisible(name.startsWith('type') || name === 'look_00'); }
   lookNow() { if (this.state === 'type' || this.state === 'pause') { this.state = 'turn'; this.t = 0; this.emit('turn'); } }
   notice() { this.state = 'notice'; this.t = 0; this.watching = true; }
@@ -141,13 +147,13 @@ class DeskOwner extends Phaser.Events.EventEmitter {
       }
       case 'pause':                                  // 預兆：手停下來（0.9 秒）
         this.show('look_00');
-        if (T > 900) { this.state = 'turn'; this.t = 0; this.emit('turn'); }
+        if (T > (window.SSM_DEV ? DAY_ALERT.prd.warn : 900)) { this.state = 'turn'; this.t = 0; this.emit('turn'); }
         break;
       case 'turn': {                                 // 轉頭 0.45 秒；轉到一半就算看得到了
         const seq = ['look_01', 'look_01b', 'look_02'];
         this.show(seq[Math.min(2, Math.floor(T / 150))]);
         this.watching = T > 150;
-        if (T > 450) { this.state = 'look'; this.t = 0; this.lookFor = 1700 + Math.random() * 900; this.emit('look'); }
+        if (T > 450) { this.state = 'look'; this.t = 0; this.lookFor = window.SSM_DEV ? DAY_ALERT.prd.look - 450 : 1700 + Math.random() * 900; this.emit('look'); }
         break;
       }
       case 'look':                                   // 盯著房間，偶爾瞇眼
@@ -194,7 +200,21 @@ class DayAlert extends Phaser.Events.EventEmitter {
     if (this.failed) return;
     const P = this.p, g = P.gain, sec = dt / 1000;
     let rate;
-    if (this.owner.watching) {
+    if (window.SSM_DEV && P.prd) {
+      // PRD v1.0：走動（或正在搗蛋）安全 +3／預告 +10／看過來 +35（看過來的前 0.3 秒不算）；停著 1 秒後每秒 −8，看過來時不降
+      const Q = P.prd, o = this.owner, act = ctx.moving || ctx.busy;
+      const phase = o.watching ? 'look' : o.state === 'pause' ? 'warn' : 'safe';
+      this.lookT = phase === 'look' ? (this.lookT || 0) + dt : 0;
+      if (act) {
+        this.stillT = 0;
+        rate = phase === 'look' ? (this.lookT < Q.grace || ctx.hidden ? 0 : Q.moveLook) : phase === 'warn' ? Q.moveWarn : Q.moveSafe;
+        if (ctx.sneak && !ctx.busy) rate *= P.sneakFactor;
+        if (phase === 'look' && rate > 0) this.everSeenMoving = true;
+      } else {
+        this.stillT = (this.stillT || 0) + dt;
+        rate = phase === 'look' || this.stillT < Q.stillDelay ? 0 : -Q.still;
+      }
+    } else if (this.owner.watching) {
       if (ctx.onDesk) rate = g.onDeskSeen + (ctx.moving ? g.seenMove * 0.5 : 0);
       else if ((ctx.moving || ctx.busy) && !ctx.hidden) { rate = g.seenMove * (ctx.sneak ? P.sneakFactor : 1); this.everSeenMoving = true; }
       else rate = 0;
@@ -301,6 +321,7 @@ Object.assign(BedroomScene.prototype, {
 
   setupDayMission() {
     const D = window.SUNLIGHT_DAY_INLINE, P = this.alertParams = JSON.parse(JSON.stringify(DAY_ALERT));
+    if (window.SSM_DEV) { P.gain.pencup = P.prd.bonus; ssmStripMinorLabels(this.cfg, 'pencup'); }
     this.ended = false; this.endReady = false;
     this.owner = new DeskOwner(this, D.meta.owner);
     // 筆筒：撥倒前畫在主人圖層裡；撥倒後蓋一塊「沒有筆筒」的補丁，筆筒變成會掉下去的物件

@@ -15,7 +15,9 @@ class MissionManager extends Phaser.Events.EventEmitter {
     super();
     this.def = def;
     this.steps = def.steps.map(s => ({ ...s, done: false }));
-    this.bonus = (def.bonus || []).map(b => ({ ...b, done: false }));
+    // dev 版：每關只有一個加分任務（def.mainBonus），其他互動還能玩，但不算加分任務、任務卡不列出來
+    const main = window.SSM_DEV && def.mainBonus;
+    this.bonus = (def.bonus || []).map(b => ({ ...b, done: false, minor: !!(main && b.id !== main) }));
     this.state = 'active';        // active | success | failed
     this.napT = 0;
     this.elapsed = 0;
