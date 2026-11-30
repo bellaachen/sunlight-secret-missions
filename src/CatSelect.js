@@ -117,12 +117,14 @@ const CatSelect = {
       b.setAttribute('aria-label', c.locked ? '尚未解鎖的貓咪' : c.title);
       const img = c.locked ? 'assets/ui/portrait_locked.png' : `assets/ui/portrait_${c.id}.png`;
       b.innerHTML = `<div class="ssm-win"><img src="${img}" alt=""></div><img class="ssm-frame" src="assets/ui/card_frame.png" alt=""><div class="ssm-card-name">${c.title}</div>`;
-      b.addEventListener('click', () => { if (window.SSMAudio && st.picked !== i) SSMAudio.sfx('meow', 0.8); pick(i, true); });
+      b.addEventListener('click', () => { if (st.picked !== i) meow(c); pick(i, true); });
       row.appendChild(b);
       const d = document.createElement('span'); dots.appendChild(d);
     });
 
     const cur = () => all[st.picked];
+    // 換到另一隻貓：叫一聲（每隻貓的叫聲不一樣，還沒解鎖的不叫）
+    const meow = c => { if (window.SSMAudio && c && !c.locked) SSMAudio.sfx('meow_' + c.id); };
     const nameOf = c => names[c.id] || c.title;
 
     function pick(i, scroll) {
@@ -146,7 +148,7 @@ const CatSelect = {
         const mid = row.scrollLeft + row.clientWidth / 2;
         let best = 0, bd = 1e9;
         [...row.children].forEach((el, k) => { const d = Math.abs(el.offsetLeft + el.offsetWidth / 2 - mid); if (d < bd) { bd = d; best = k; } });
-        if (best !== st.picked) pick(best, false);
+        if (best !== st.picked) { meow(all[best]); pick(best, false); }
       }, 80);
     });
 

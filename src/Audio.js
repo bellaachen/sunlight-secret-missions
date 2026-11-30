@@ -8,7 +8,7 @@
  *   amb_snore.mp3   主人睡覺的呼吸聲（夜晚，主人還睡得熟時循環）
  *   amb_alert.mp3   警戒值上升時循環（停止上升約 0.8 秒後淡出）
  *   sfx_purr_1/2    呼嚕（阿光睡著時循環，兩段輪流）
- *   sfx_meow.mp3    喵（選貓時換一隻）
+ *   meow_<貓>.mp3   選貓時每隻貓各自的叫聲（sunlight／tuxedo／calico／orange）
  *   sfx_clear.mp3   任務通關
  *   sfx_cup.mp3     玻璃杯掉下去（水杯）
  *   sfx_fall_light  小東西掉下去（筆筒）
@@ -24,9 +24,9 @@ const SSMAudio = (() => {
   const FILES = {
     title: 'bgm_title.mp3', night: 'bgm_night.mp3', day: 'bgm_day.mp3',
     alert: 'amb_alert.mp3', snore: 'amb_snore.mp3', cup: 'sfx_cup.mp3', lamp: 'sfx_lamp.mp3', fall: 'sfx_fall_light.mp3', tissue: 'sfx_tissue.mp3', land: 'sfx_land.mp3', purr1: 'sfx_purr_1.mp3', purr2: 'sfx_purr_2.mp3',
-    meow: 'sfx_meow.mp3', clear: 'sfx_clear.mp3',
+    meow_sunlight: 'meow_sunlight.mp3', meow_tuxedo: 'meow_tuxedo.mp3', meow_calico: 'meow_calico.mp3', meow_orange: 'meow_orange.mp3', clear: 'sfx_clear.mp3',
   };
-  const VOL = { bgm: 0.32, alert: 0.4, snore: 0.5, cup: 0.8, lamp: 0.8, fall: 0.8, tissue: 0.7, land: 0.55, purr: 0.55, meow: 0.7, clear: 0.8 };
+  const VOL = { bgm: 0.32, alert: 0.4, snore: 0.5, cup: 0.8, lamp: 0.8, fall: 0.8, tissue: 0.7, land: 0.55, purr: 0.55, meow_sunlight: 0.7, meow_tuxedo: 0.7, meow_calico: 0.7, meow_orange: 0.7, clear: 0.8 };
   const KEY = 'ssm_sound';
 
   let muted = false;
