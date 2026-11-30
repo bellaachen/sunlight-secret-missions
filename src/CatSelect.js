@@ -117,7 +117,7 @@ const CatSelect = {
       b.setAttribute('aria-label', c.locked ? '尚未解鎖的貓咪' : c.title);
       const img = c.locked ? 'assets/ui/portrait_locked.png' : `assets/ui/portrait_${c.id}.png`;
       b.innerHTML = `<div class="ssm-win"><img src="${img}" alt=""></div><img class="ssm-frame" src="assets/ui/card_frame.png" alt=""><div class="ssm-card-name">${c.title}</div>`;
-      b.addEventListener('click', () => { pick(i, true); });
+      b.addEventListener('click', () => { if (window.SSMAudio && st.picked !== i) SSMAudio.sfx('meow', 0.8); pick(i, true); });
       row.appendChild(b);
       const d = document.createElement('span'); dots.appendChild(d);
     });

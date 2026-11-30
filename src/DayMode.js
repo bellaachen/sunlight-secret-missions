@@ -364,7 +364,7 @@ Object.assign(BedroomScene.prototype, {
         }
         this.alertSys.bump(this.alertParams.gain.pencup, 'pencup');
         this.owner.lookNow();
-        this.hud.float(x1, y1 - 60, '喀啦啦！', '#fffaf3', 34);
+        this.hud.float(x1, y1 - 60, '喀啦啦！', '#fffaf3', 34); window.SSMAudio && SSMAudio.sfx('thud');
         this.cameras.main.shake(200, 0.005);
       } });
   },
@@ -446,7 +446,7 @@ Object.assign(BedroomScene.prototype, {
     if (this.laptopClosed || !this.missionMgr.completeBonus('laptop')) return;
     this.laptopClosed = true;                       // 主人圖層換成「筆電闔上」的版本（dayowner_closed）
     this.cat.facingLeft = false;
-    this.hud.float(690, 320, '啪！', '#fffaf3', 32);
+    this.hud.float(690, 320, '啪！', '#fffaf3', 32); window.SSMAudio && SSMAudio.sfx('thud', 0.45);
     this.cameras.main.shake(110, 0.002);
     this.alertSys.bump(20, 'laptop');
     this.owner.lookNow();

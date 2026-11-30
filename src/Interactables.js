@@ -133,7 +133,7 @@ class Interactables {
     this.bump(this.C.gain.laptop, 'laptop');
     this.state.laptop = 'c';
     this.swapDesk(240, () => {
-      s.hud.float(z.point.x, z.point.y - 20, '啪！', '#fffaf3', 32);
+      s.hud.float(z.point.x, z.point.y - 20, '啪！', '#fffaf3', 32); window.SSMAudio && SSMAudio.sfx('thud', 0.45);
       s.cameras.main.shake(110, 0.002);
     });
   }
@@ -147,7 +147,7 @@ class Interactables {
       this.state.lamp = 'f';
       this.swapDesk(140, () => {
         this.bump(this.C.gain.lamp, 'lamp');
-        s.hud.float(z.point.x + 20, z.point.y + 10, '喀啷！', '#fffaf3', 34);
+        s.hud.float(z.point.x + 20, z.point.y + 10, '喀啷！', '#fffaf3', 34); window.SSMAudio && SSMAudio.sfx('thud');
         s.cameras.main.shake(200, 0.005);
         s.tweens.add({ targets: this.dim, alpha: this.C.dim.alpha, duration: 600, ease: 'Sine.Out' });
       });

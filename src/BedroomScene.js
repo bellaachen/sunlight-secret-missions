@@ -344,7 +344,7 @@ class BedroomScene extends Phaser.Scene {
     if (!this.missionMgr.completeBonus('cup')) { this.showToast('水杯已經倒了'); return; }
     this.alertSys.bump(this.alertParams.gain.cup, 'cup');
     const C = this.cfg.cup, cup = this.cup;
-    if (!cup) { this.hud.float(C ? C.stand.x : 1495, 440, '喀啷！', '#fffaf3', 34); this.cameras.main.shake(180, 0.004); return; }
+    if (!cup) { window.SSMAudio && SSMAudio.sfx('thud'); this.hud.float(C ? C.stand.x : 1495, 440, '喀啷！', '#fffaf3', 34); this.cameras.main.shake(180, 0.004); return; }
     // 倒下（逐格）＋往前掉到床頭櫃前的地板（拋物線），落地才「喀啷」
     cup.play('cup_fall');
     const x0 = cup.x, y0 = cup.y, x1 = C.floor.x, y1 = C.floor.y;
@@ -354,7 +354,7 @@ class BedroomScene extends Phaser.Scene {
         cup.stop().setFrame(7).setDepth(y1);
         this.spill.setPosition(x1 - 34, y1 + 2).setAlpha(0).setScale(C.spillScale * 0.5).setVisible(true);
         this.tweens.add({ targets: this.spill, alpha: 0.9, scale: C.spillScale, duration: 700, ease: 'Quad.Out' });
-        this.hud.float(x1, y1 - 70, '喀啷！', '#fffaf3', 34);
+        this.hud.float(x1, y1 - 70, '喀啷！', '#fffaf3', 34); window.SSMAudio && SSMAudio.sfx('thud');
         this.cameras.main.shake(180, 0.004);
       } });
   }
@@ -381,6 +381,7 @@ class BedroomScene extends Phaser.Scene {
     const n = this.napSprite; if (!n) return;
     const s = this.cat.sprite, m = this.missionMgr;
     const on = (m.napping || m.state === 'success' || this.kbNap) && !this.busy;
+    if (window.SSMAudio) SSMAudio.loop('purr', on);
     if (on && !n.visible) {
       // 原本的阿光坐姿約 79px 高（atlas idle），D 包坐姿約 100px → 乘 0.79 讓大小一致
       n.setScale(s.scaleY * 0.79).setPosition(s.x, s.y).setDepth(s.depth).setFlipX(false).setVisible(true).play('sun_curl');
@@ -686,9 +687,23 @@ class BedroomScene extends Phaser.Scene {
   }
   isSneaking() { return this.sneakOn; }
 
+  /* ---------- 聲音：背景音樂、主人打呼（夜晚還在睡時）、過關喵一聲、失敗音樂變小聲 ---------- */
+  updateAudio() {
+    const A = window.SSMAudio; if (!A || !this.missionMgr || !this.alertSys) return;
+    A.bgm(this.day ? 'day' : 'night', 1500);
+    const st = this.missionMgr.state;
+    A.loop('snore', !this.day && st !== 'failed' && (this.alertSys.stage === 'calm' || this.alertSys.stage === 'stir'));
+    if (st !== this.audioState) {
+      if (st === 'success') A.sfx('meow');
+      if (st === 'failed') A.duckBgm(0.35);
+      this.audioState = st;
+    }
+  }
+
   /* ---------- 每幀 ---------- */
   update(_, dt) {
     const cat = this.cat, s = cat.sprite, k = this.keys;
+    this.updateAudio();
     if (this.editor && this.editor.active) {       // 編輯模式：遊戲暫停，只畫形狀
       this.editor.update();
       this.hud.cardParts.forEach(o => o.setVisible(false));   // 任務卡收起來，不擋住書櫃、貓爬架

@@ -1,0 +1,123 @@
+/**
+ * SSMAudio — 背景音樂、環境音、音效（用 HTML Audio，選貓／選關畫面和遊戲裡共用）
+ *
+ * 檔案在 assets/audio/：
+ *   bgm_title.mp3   Sun Light's Secret Mission   標題／選貓／選關
+ *   bgm_night.mp3   While She Sleeps             臥室・夜晚
+ *   bgm_day.mp3     A Little Sunshine            臥室・白天
+ *   amb_snore.mp3   主人打呼（夜晚，主人還在睡時循環）
+ *   sfx_purr_1/2    呼嚕（阿光睡著時循環，兩段輪流）
+ *   sfx_meow.mp3    喵（選貓、過關）
+ *   sfx_thud.mp3    東西掉下去（水杯、檯燈、筆筒；闔筆電小聲一點）
+ *
+ * 瀏覽器規定要先點一下畫面才能出聲：還不能播的會先記著，第一次點擊／按鍵時補播。
+ * 右上角 🔊 按鈕可以靜音，記在 localStorage（ssm_sound）。切到別的 App／分頁會自動暫停。
+ */
+const SSMAudio = (() => {
+  const BASE = 'assets/audio/';
+  const FILES = {
+    title: 'bgm_title.mp3', night: 'bgm_night.mp3', day: 'bgm_day.mp3',
+    snore: 'amb_snore.mp3', purr1: 'sfx_purr_1.mp3', purr2: 'sfx_purr_2.mp3',
+    meow: 'sfx_meow.mp3', thud: 'sfx_thud.mp3',
+  };
+  const VOL = { bgm: 0.32, snore: 0.22, purr: 0.55, meow: 0.7, thud: 0.75 };
+  const KEY = 'ssm_sound';
+
+  let muted = false;
+  try { muted = localStorage.getItem(KEY) === 'off'; } catch (e) {}
+  let bgm = null, bgmName = null, duck = 1;
+  const loops = {};          // name → { a, on, vol }
+  let unlocked = false, btn = null;
+
+  const make = (name, loop) => { const a = new Audio(BASE + FILES[name]); a.preload = 'auto'; a.loop = !!loop; a.volume = 0; return a; };
+  const play = a => { if (muted || document.hidden) return; const p = a.play(); if (p && p.catch) p.catch(() => {}); };
+
+  function fade(a, to, ms, done) {
+    if (a._fade) cancelAnimationFrame(a._fade);
+    const from = a.volume, t0 = performance.now();
+    const step = now => {
+      const k = Math.min(1, (now - t0) / ms);
+      a.volume = Math.max(0, Math.min(1, from + (to - from) * k));
+      if (k < 1) a._fade = requestAnimationFrame(step); else { a._fade = 0; if (done) done(); }
+    };
+    a._fade = requestAnimationFrame(step);
+  }
+
+  /** 換背景音樂（同一首不會重播），淡出舊的、淡入新的 */
+  function setBgm(name, ms = 900) {
+    if (name === bgmName) return;
+    const old = bgm;
+    if (old) fade(old, 0, ms, () => old.pause());
+    bgmName = name; bgm = name ? make(name, true) : null; duck = 1;
+    if (bgm) { play(bgm); fade(bgm, VOL.bgm, ms); }
+  }
+  /** 背景音樂變小聲（失敗時），1 = 原本音量 */
+  function duckBgm(k, ms = 600) { duck = k; if (bgm) fade(bgm, VOL.bgm * k, ms); }
+
+  /** 循環的環境音：打呼、呼嚕。on = 要不要出聲 */
+  function loop(name, on) {
+    let L = loops[name];
+    if (!L) {
+      if (!on) return;
+      if (name === 'purr') {                     // 兩段呼嚕輪流接，比較不會聽出重複
+        const a = make('purr1'), b = make('purr2');
+        L = loops[name] = { a, on: false, vol: VOL.purr, pair: [a, b], i: 0 };
+        for (const x of L.pair) x.addEventListener('ended', () => {
+          if (!L.on) return;
+          L.i = 1 - L.i; L.a = L.pair[L.i]; L.a.currentTime = 0; L.a.volume = L.vol; play(L.a);
+        });
+      } else L = loops[name] = { a: make(name, true), on: false, vol: VOL[name] };
+    }
+    if (L.on === on) return;
+    L.on = on;
+    if (on) { L.a.currentTime = 0; play(L.a); fade(L.a, L.vol, 500); }
+    else { const a = L.a; fade(a, 0, 500, () => { if (!L.on) a.pause(); }); }
+  }
+
+  /** 一次性的音效，vol 是 0–1 的倍數 */
+  function sfx(name, vol = 1) {
+    if (muted) return;
+    const a = make(name); a.volume = Math.min(1, (VOL[name] || 0.7) * vol); play(a);
+  }
+
+  function resumeAll() {
+    if (bgm) { play(bgm); bgm.volume = VOL.bgm * duck; }
+    for (const L of Object.values(loops)) if (L.on) { play(L.a); L.a.volume = L.vol; }
+  }
+  function pauseAll() {
+    if (bgm) bgm.pause();
+    for (const L of Object.values(loops)) L.a.pause();
+  }
+
+  function setMuted(m) {
+    muted = m;
+    try { localStorage.setItem(KEY, m ? 'off' : 'on'); } catch (e) {}
+    if (m) pauseAll(); else resumeAll();
+    if (btn) { btn.textContent = m ? '🔇' : '🔊'; btn.setAttribute('aria-label', m ? '開啟聲音' : '關閉聲音'); }
+  }
+
+  // 第一次點擊／按鍵：補播被瀏覽器擋下來的聲音
+  const unlock = () => { if (unlocked) return; unlocked = true; resumeAll(); };
+  addEventListener('pointerdown', unlock, true);
+  addEventListener('keydown', unlock, true);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pauseAll(); else if (!muted) resumeAll(); });
+
+  /** 右上角的聲音開關（遊戲裡會被 LevelSelect.addBackButton 收進右上那排按鈕） */
+  function mountButton() {
+    if (btn) return btn;
+    btn = document.createElement('button');
+    btn.type = 'button'; btn.id = 'ssm-sound';
+    btn.addEventListener('click', e => { e.stopPropagation(); setMuted(!muted); });
+    const st = document.createElement('style');
+    st.textContent = '#ssm-sound{position:fixed;right:calc(env(safe-area-inset-right,0px) + 10px);top:calc(env(safe-area-inset-top,0px) + 10px);z-index:120;'
+      + 'width:36px;height:36px;border-radius:999px;border:1px solid #e6dccf;background:#fffdf9;opacity:.9;font-size:16px;line-height:1;cursor:pointer;padding:0}'
+      + '#lvl-tools #ssm-sound{position:static}';
+    document.head.appendChild(st);
+    document.body.appendChild(btn);
+    setMuted(muted);
+    return btn;
+  }
+
+  return { bgm: setBgm, duckBgm, loop, sfx, setMuted, mountButton, get muted() { return muted; } };
+})();
+window.SSMAudio = SSMAudio;

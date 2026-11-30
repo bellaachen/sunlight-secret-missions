@@ -158,6 +158,8 @@ const LevelSelect = {
     box.appendChild(b);
     const sw = document.getElementById('ssm-switch');
     if (sw) box.appendChild(sw);
+    const snd = document.getElementById('ssm-sound');
+    if (snd) box.appendChild(snd);
     document.body.appendChild(box);
   },
 

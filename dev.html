@@ -145,6 +145,7 @@
 <script src="assets/bedroom_day/day_inline.js"></script>
 <script src="assets/tissue/tissue_inline.js"></script>
 <script src="src/DayMode.js"></script>
+<script src="src/Audio.js"></script>
 <script src="src/CatSelect.js"></script>
 <script src="src/LevelSelect.js"></script>
 <script src="src/OwnerTest.js"></script>
@@ -152,6 +153,8 @@
   (async () => {
     try { await document.fonts.load('16px "Zen Maru Gothic"'); } catch (e) {}
     // 選貓＋取名：第一次玩才會出現（?pick=1 或右上「換貓・改名」可以重選）
+    // 聲音：右上角 🔊 開關；標題音樂從選貓／選關就開始（第一次點畫面才會真的出聲）
+    if (window.SSMAudio) { SSMAudio.mountButton(); SSMAudio.bgm('title'); }
     if (typeof CatSelect !== 'undefined') await CatSelect.run();
     // 選關卡：每次打開都會出現（?nolevel=1 直接進遊戲）；目前只有「臥室・夜晚」能玩
     if (typeof LevelSelect !== 'undefined') { window.SSM_LEVEL = await LevelSelect.run(); LevelSelect.addBackButton(); }
