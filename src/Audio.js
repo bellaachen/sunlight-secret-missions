@@ -6,7 +6,7 @@
  *   bgm_night.mp3   Tiny Trouble Tread           臥室・夜晚
  *   bgm_day.mp3     A Little Sunshine            臥室・白天
  *   amb_snore.mp3   主人睡覺的呼吸聲（夜晚，主人還睡得熟時循環）
- *   amb_alert.mp3   警戒值上升時循環（停止上升約 0.8 秒後淡出）
+ *   amb_alert.mp3   警戒值 85 以上還在上升時循環（停止上升約 0.8 秒後淡出）
  *   sfx_purr_1/2    呼嚕（阿光睡著時循環，兩段輪流）
  *   meow_<貓>.mp3   選貓時每隻貓各自的叫聲（sunlight／tuxedo／calico／orange）
  *   sfx_clear.mp3   任務通關

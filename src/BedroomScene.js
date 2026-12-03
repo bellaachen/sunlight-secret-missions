@@ -698,12 +698,13 @@ class BedroomScene extends Phaser.Scene {
     const A = window.SSMAudio; if (!A || !this.missionMgr || !this.alertSys) return;
     A.bgm(this.day ? 'day' : 'night', 1500);
     const st = this.missionMgr.state;
-    // 警戒值有在上升（持續增加或被 bump）→ 播警戒音效；停止上升 0.8 秒後淡出
+    // 警戒值有在上升（持續增加或被 bump）→ 記下時間；停止上升 0.8 秒後淡出
     const v = this.alertSys.value, now = this.time.now;
     if (this.audioAlertV !== undefined && v > this.audioAlertV + 0.001) this.audioAlertT = now;
     this.audioAlertV = v;
     A.loop('snore', !this.day && st === 'active' && (this.alertSys.stage === 'calm' || this.alertSys.stage === 'stir'));
-    A.loop('alert', st === 'active' && now - (this.audioAlertT || -9999) < 800);
+    // 警戒值 85 以上、而且還在上升，才播警戒音效（太早響會很吵）
+    A.loop('alert', st === 'active' && v >= 85 && now - (this.audioAlertT || -9999) < 800);
     if (st !== this.audioState) {
       if (st === 'success') A.sfx('clear');
       if (st === 'failed') A.duckBgm(0.35);
