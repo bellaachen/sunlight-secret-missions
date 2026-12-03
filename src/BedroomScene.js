@@ -402,6 +402,7 @@ class BedroomScene extends Phaser.Scene {
     if (window.SSMAudio) SSMAudio.loop('purr', on);
     if (on && !n.visible) {
       // 原本的阿光坐姿約 79px 高（atlas idle），D 包坐姿約 100px → 乘 0.79 讓大小一致
+      if (this.level === 'tower_1') n.setMask(this.caveMask); else n.clearMask();   // 在貓跳台的洞裡睡：只露出洞口
       n.setScale(s.scaleY * 0.79).setPosition(s.x, s.y).setDepth(s.depth).setFlipX(false).setVisible(true).play('sun_curl');
       s.setVisible(false);
     } else if (!on && n.visible) {
@@ -577,6 +578,14 @@ class BedroomScene extends Phaser.Scene {
       onUpdate: tw => { const t = tw.getValue(); s.setY(y0 - 26 * 4 * t * (1 - t)); },
       onComplete: () => { s.setY(y0); cat.manual = false; this.busy = false; },
     });
+  }
+
+  /** 點兩下阿光、貓窩、洞口：想在這裡睡覺（白天） */
+  requestNap() {
+    const m = this.missionMgr;
+    if (!this.day || !m.requestNap || this.busy || this.ended) return;
+    const s = this.cat.sprite, r = m.requestNap(this.level, s.x, s.y);
+    if (r === 'spot') this.showToast('這裡睡不著……找個暖暖的、舒服的地方');
   }
 
   lockedHint() {

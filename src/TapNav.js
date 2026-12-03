@@ -70,6 +70,8 @@ class TapNav {
     if (s.busy) {
       const g2 = this.interpret(x, y), k2 = g2 && (g2.toy || (g2.type === 'item' && g2.zone)), L = this.lastTap;
       if (k2 && L && L.key === k2 && performance.now() - L.t < 500) { g2.dbl = true; this.goal = g2; this.lastTap = null; }
+      // 第一下就開始跳（例：從貓窩出來），第二下點同一個地方 → 到了以後睡覺
+      else if (!k2 && L && L.walk && performance.now() - L.t < 500 && Math.hypot(x - L.x, y - L.y) < 60 && this.goal) { this.goal.dbl = true; this.goal.nap = true; this.lastTap = null; }
       return;
     }
     // 正在走的時候點阿光 → 停下（沒在走的時候點到阿光，就當成點那個位置）
@@ -78,6 +80,12 @@ class TapNav {
     const b = cat.getBounds(); Phaser.Geom.Rectangle.Inflate(b, 12, 12);
     if (!key && (!g || g.type === 'walk') && (this.goal || s.cat.moving) && Phaser.Geom.Rectangle.Contains(b, x, y)) { this.stop(); s.showToast('停下來了'); return; }
     this.goal = g;
+    // 點兩下阿光自己、地板同一個地方、貓窩／洞口：走過去之後睡覺（白天）
+    if (!key && g) {
+      const now = performance.now(), L = this.lastTap, onCat = Phaser.Geom.Rectangle.Contains(b, x, y);
+      if (L && L.walk && now - L.t < 500 && Math.hypot(x - L.x, y - L.y) < 60) { g.dbl = true; g.nap = true; this.lastTap = null; if (onCat || L.onCat) { this.goal = null; s.requestNap(); return; } }
+      else { this.lastTap = { walk: true, x, y, t: now, onCat }; if (onCat && !s.cat.moving) { this.goal = null; return; } }   // 點一下站著的阿光：不動，等第二下
+    }
     // 點一下＝走過去（走到玩具、鍵盤會順便撥到、踩到）；點兩下＝特別的動作（撥倒、闔上、抽衛生紙、叼起來、躺上去）
     if (key) {
       const now = performance.now(), L = this.lastTap;   // 用真實時間，不受畫面卡頓影響
@@ -169,8 +177,12 @@ class TapNav {
       return this.hopToward(req[0]);
     }
     if (lv === g.level) {
-      if (g.type === 'level') { this.stop(); return; }
-      return this.walkTo(g.x, g.y, dt, 6, true);
+      if (g.type === 'level') { this.stop(); if (g.nap) s.requestNap(); return; }
+      const c = cat.sprite;
+      if (g.nap && Math.hypot(g.x - c.x, g.y - c.y) <= 10) { this.stop(); s.requestNap(); return; }
+      this.walkTo(g.x, g.y, dt, 6, true);
+      if (!this.goal && g.nap) s.requestNap();   // 點的地方走不到（例：家具裡）→ 走到最近的地方就在那裡試著睡
+      return;
     }
     this.hopToward(g.level);
   }

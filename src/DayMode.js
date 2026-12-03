@@ -19,15 +19,17 @@
 const DAY_LAMP = { patch: { x: 530, y: 266 }, x: 592.5, y: 380, land: { x: 560, y: 600 } };
 
 const DAY_MISSION = {
-  id: 'sun_nap', title: '偷偷曬太陽睡午覺', cardTitle: '🐾 午後的秘密任務', finalText: '在陽光下睡午覺',
-  successText: '在陽光裡睡著了 ☀️', failText: '被主人發現了！任務失敗', failBar: '被主人發現了…',
+  id: 'sun_nap', title: '偷偷曬太陽睡午覺', cardTitle: '🐾 午後的秘密任務', finalText: '找個舒服的地方睡午覺',
+  successText: '舒服地睡著了 💤', failText: '被主人發現了！任務失敗', failBar: '被主人發現了…',
   steps: [{ id: 'findSun', text: '找到一塊陽光' }, { id: 'nap', text: '在陽光裡安靜睡午覺' }],
   napSeconds: 8,
   taskGoal: 5,           // dev 版：6 件搗蛋做滿 5 件，才能曬太陽睡午覺通關
+  // 可以睡午覺的地方：地板上有陽光的地方（assets/bedroom_day/sun_mask.png）、床上的陽光、貓窩、貓跳台底下的洞
+  // 不畫框、不寫字，讓玩家自己找；在那裡點兩下阿光（或點兩下貓窩、洞口）就會睡
   sunZones: [
-    { id: 'floor', level: 'floor', x: 700, y: 652, rx: 118, ry: 38, label: '☀ 窗前的陽光（主人背後）' },
-    { id: 'bed', level: 'bed', x: 1215, y: 492, rx: 74, ry: 28, label: '☀ 床上的陽光', draw: true },
+    { id: 'bed', level: 'bed', x: 1215, y: 492, rx: 74, ry: 28, draw: true },
   ],
+  cozyLevels: ['pet_bed', 'tower_1'],
   rewards: { base: 100, quiet: 50, calm: 20 },
   titles: { base: '午後曬太陽專家', quiet: '木頭人大師', pencup: '書桌搗蛋王', all: '白天破壞王' },
   bonus: [
@@ -253,24 +255,35 @@ class DayAlert extends Phaser.Events.EventEmitter {
 
 /* ---------- 白天的任務規則 ---------- */
 class DayMission extends MissionManager {
-  sunAt(level, x, y) {
+  /** 這裡能不能睡午覺：有陽光的地板、床上的陽光、貓窩、貓跳台底下 */
+  spotAt(level, x, y) {
+    if ((this.def.cozyLevels || []).includes(level)) return { id: level };
+    if (level === 'floor' && this.sunMask) {
+      const M = this.sunMask, px = Math.floor(x / 4), py = Math.floor(y / 4);
+      if (px >= 0 && py >= 0 && px < M.w && py < M.h && M.d[(py * M.w + px) * 4] > 127) return { id: 'floor_sun' };
+    }
     return this.def.sunZones.find(z => z.level === level && ((x - z.x) / z.rx) ** 2 + ((y - z.y) / z.ry) ** 2 <= 1) || null;
+  }
+  sunAt(level, x, y) { return this.spotAt(level, x, y); }
+  /** 點兩下想睡覺：不是能睡的地方 → false */
+  requestNap(level, x, y) {
+    if (this.state !== 'active') return 'no';
+    if (!this.spotAt(level, x, y)) return 'spot';
+    if (!this.canNap) { this._nagged = false; this.blockNap(true); return 'tasks'; }
+    this.wantNap = true; this.wantAt = this.elapsed; return 'ok';
   }
   update(dt, ctx) {
     if (this.state !== 'active') return;
     this.elapsed += dt;
-    const sun = !ctx.busy && this.sunAt(ctx.level, ctx.x, ctx.y);
-    if (sun) this.complete('findSun');
-    if (this.isDone('findSun') && !this.isDone('nap') && !this.canNap) this.blockNap(!!sun);
-    else if (this.isDone('findSun') && !this.isDone('nap')) {
-      if (sun && !ctx.moving) {
-        this.napT += dt;
-        this.emit('napProgress', this.napT, this.def.napSeconds * 1000);
-        if (this.napT >= this.def.napSeconds * 1000) { this.complete('nap'); this.finish('success', ctx.alert); }
-      } else if (this.napT > 0) { this.napT = 0; this.emit('napReset'); }
-    }
+    const spot = !ctx.busy && this.spotAt(ctx.level, ctx.x, ctx.y);
+    if (spot) this.complete('findSun');
+    if (!this.wantNap) return;
+    if (!spot || (ctx.moving && this.elapsed - this.wantAt > 400) || !this.canNap) { this.wantNap = false; if (this.napT > 0) { this.napT = 0; this.emit('napReset'); } return; }
+    this.napT += dt;
+    this.emit('napProgress', this.napT, this.def.napSeconds * 1000);
+    if (this.napT >= this.def.napSeconds * 1000) { this.complete('nap'); this.finish('success', ctx.alert); }
   }
-  get napping() { return this.state === 'active' && this.canNap && this.isDone('findSun') && !this.isDone('nap') && this.napT > 0; }
+  get napping() { return this.state === 'active' && this.canNap && !!this.wantNap && !this.isDone('nap') && this.napT > 0; }
   result(alert) {
     const R = this.def.rewards, T = this.def.titles, lines = [];
     let total = 0, title = null;
@@ -292,13 +305,6 @@ class DayHUD extends MissionHUD {
   drawLens() {}
   drawFeet(cat) {
     const m = this.m, g = this.feetG.clear(), ng = this.napG.clear();
-    this.sunLabels = this.sunLabels || m.def.sunZones.map(z => this.text(z.x, z.y - z.ry - 28, z.label, 19, '#fffaf3', true, 7001).setOrigin(0.5).setStroke('#8a5a2a', 4));
-    const show = m.state === 'active' && !m.isDone('nap');
-    m.def.sunZones.forEach((z, i) => {
-      const pulse = 0.35 + 0.25 * Math.sin(this.t / 300 + i);
-      if (show) g.lineStyle(3, 0xfff0b8, pulse + 0.25).strokeEllipse(z.x, z.y, z.rx * 2, z.ry * 2);
-      this.sunLabels[i].setVisible(show && !m.napping);
-    });
     if (m.napT > 0 && m.state === 'active') {
       const s = cat.sprite, k = Math.min(1, m.napT / (m.def.napSeconds * 1000));
       const cx = s.x, cy = s.y - s.displayHeight * 0.5, r = 50;
@@ -326,6 +332,7 @@ Object.assign(BedroomScene.prototype, {
     this.load.image('day_cup_patch', D.images.cup_patch);
     this.load.image('day_pencup', D.images.pencup);
     this.load.image('day_lamp', 'assets/bedroom_day/lamp_sprite.png');
+    this.load.image('day_sunmask', 'assets/bedroom_day/sun_mask.png');   // tools/build_day_sunmask.py
     this.load.image('day_lamp_patch', 'assets/bedroom_day/lamp_patch.png');
     this.load.image('day_fgmask', 'assets/bedroom_day/fg_mask.png');   // 書桌、椅子、主人的輪廓（tools 產生，房間座標 470,180 起）
     const TI = window.SUNLIGHT_TISSUE_INLINE;
@@ -359,6 +366,12 @@ Object.assign(BedroomScene.prototype, {
     this.setupNap();
     this.alertSys = new DayAlert(P, this.owner);
     this.missionMgr = new DayMission(this.cfg.missions[0]);
+    if (this.textures.exists('day_sunmask')) {           // 地板陽光範圍：讀進一張小表，每一幀查阿光腳下
+      const img = this.textures.get('day_sunmask').getSourceImage(), cv = document.createElement('canvas');
+      cv.width = img.width; cv.height = img.height;
+      const cx = cv.getContext('2d'); cx.drawImage(img, 0, 0);
+      this.missionMgr.sunMask = { w: img.width, h: img.height, d: cx.getImageData(0, 0, img.width, img.height).data };
+    }
     this.missionMgr.on('needTasks', n => this.showToast(`還要再搗蛋 ${n} 件，才能安心睡覺`));
     this.hud = new DayHUD(this, { mission: this.missionMgr, alert: this.alertSys, params: { ...P, lens: { x: 0, y: 0, rCalm: 1, rAlert: 1 } }, W: this.VW, H: this.VH, portrait: this.portrait });
     this.hud.cardTitle.setText(this.cfg.missions[0].cardTitle);
