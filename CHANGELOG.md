@@ -16,6 +16,15 @@
 
 - （目前和公開頁相同）
 
+## v0.7.1 — 2026-12-04
+
+讓遊戲載入快一點（減少要下載的檔案）：
+
+- 主人 v5（遊戲裡的主人近景）的 `owner_v5_inline.js` 拿掉「未對齊」的 raw 圖：6.9MB → 3.4MB。raw 圖只有 dev 的主人動畫測試會用到，需要時直接讀 `assets/owner_v5/owner_raw_*.webp`
+- 開發頁 `dev.html` 不再載入舊版主人 v1～v4（和公開頁一樣），少了約 18MB。圖檔都還留在 `assets/owner*` 和 GitHub，要比較舊版時再加回 `<script>` 那幾行並拿掉 `SUNLIGHT_DROP_ARTS`
+- 結果：公開頁要下載的素材約 12MB → 9MB；開發頁約 31MB → 9MB
+- `tools/build_inline_assets.py` 之後重新產生 v5 也不會再放 raw 圖
+
 ## v0.7.0 — 2026-12-04
 
 新關卡：**浴室・夜晚**（選關選「浴室」）。主人睡前坐在馬桶上滑手機。
