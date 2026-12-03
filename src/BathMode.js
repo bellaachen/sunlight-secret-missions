@@ -22,7 +22,8 @@ const BATH_PROPS = {        // tools/build_bath_props.py → assets/bathroom/pro
 };
 const BATH_OWNER = { x: 20, y: 280 };
 const BATH_MAT = [[1035, 706], [1190, 645], [1372, 750], [1215, 826]];   // 浴室踏墊（玻璃門外）
-const BATH_TOWEL = { x: 1252, y: 532, scale: 0.74 };                     // 浴巾桿的中心（掛在淋浴間玻璃外側）
+const BATH_TOWEL = { x: 1544, y: 462, scale: 0.8 };    // 掛在淋浴間前面那片大玻璃外側（原本小鴨子的前面）
+const BATH_DUCK = { x: 1218, y: 450, scale: 0.9 };      // 小鴨子漂在浴缸左邊的水上（背景圖裡的鴨子用補丁蓋掉，改畫在這裡）                     // 浴巾桿的中心（掛在淋浴間玻璃外側）
 const BATH_WATER_MS = 6000;                                               // 水龍頭開著幾毫秒
 
 const BATH_MISSION = {
@@ -89,10 +90,10 @@ function ssmApplyBath() {
       requires: ['sink'], approachFrom: { sink: { x: 350, y: 432, radius: 40 } } },
     { id: 'bath_cup', type: 'interact', bonus: 'brush', label: '把牙刷撥進洗手台', point: { x: 502, y: 340 }, radius: 42,
       requires: ['sink'], approachFrom: { sink: { x: 530, y: 410, radius: 40 } } },
-    { id: 'bath_duck', type: 'interact', bonus: 'duck', label: '把小鴨子撈出來', point: { x: 1544, y: 510 }, radius: 55,
-      requires: ['tub'], approachFrom: { tub: { x: 1480, y: 564, radius: 45 } } },
-    { id: 'bath_towel', type: 'interact', bonus: 'towel', label: '把浴巾扯下來', point: { x: BATH_TOWEL.x, y: BATH_TOWEL.y + 60 }, radius: 60,
-      requires: ['floor'], approachFrom: { floor: { x: 1235, y: 742, radius: 50 } } },
+    { id: 'bath_duck', type: 'interact', bonus: 'duck', label: '把小鴨子撈出來', point: { x: BATH_DUCK.x, y: BATH_DUCK.y - 30 }, radius: 50,
+      requires: ['tub'], approachFrom: { tub: { x: 1182, y: 491, radius: 40 } } },
+    { id: 'bath_towel', type: 'interact', bonus: 'towel', label: '把浴巾扯下來', point: { x: BATH_TOWEL.x, y: BATH_TOWEL.y + 80 }, radius: 70,
+      requires: ['floor'], approachFrom: { floor: { x: 1515, y: 905, radius: 45 } } },
     { id: 'bath_litter', type: 'interact', bonus: 'litter', label: '在貓砂盆裡挖沙上廁所', point: { x: 785, y: 535 }, radius: 80,
       requires: ['litter'] },
   ];
@@ -212,11 +213,15 @@ Object.assign(BedroomScene.prototype, {
     this.waterT = 0;
     // 會被撥動的道具（還沒撥之前就是背景圖的一部分；撥了才蓋補丁、變成會動的東西）
     const T = BATH_TOWEL;
-    this.towelBar = this.add.graphics().setDepth(T.y + 1);
+    this.towelBar = this.add.graphics().setDepth(859);   // 玻璃在浴缸前面：浴巾要蓋在浴缸邊緣上的阿光前面
     // 玻璃上的毛巾掛鉤（貼在淋浴間玻璃外側，浴巾從一個點垂下來）
     this.towelBar.fillStyle(0x8f929a, 1).fillCircle(T.x, T.y - 4, 9).fillStyle(0xd9dce2, 1).fillCircle(T.x - 2, T.y - 6, 4)
       .lineStyle(4, 0x9b9ea6, 1).beginPath().arc(T.x, T.y + 4, 8, Math.PI, 0, true).strokePath();
-    this.towel = this.add.image(T.x, T.y + 6, 'bath_towel').setOrigin(0.5, 0.02).setScale(T.scale).setDepth(T.y + 2);
+    this.towel = this.add.image(T.x, T.y + 6, 'bath_towel').setOrigin(0.5, 0.02).setScale(T.scale).setDepth(860);
+    // 小鴨子：蓋掉背景裡原本的位置，畫在左邊的水上，輕輕上下漂
+    this.add.image(BATH_PROPS.duck.patch[0], BATH_PROPS.duck.patch[1], 'bath_patch_duck').setOrigin(0).setDepth(0.55);
+    this.duck = this.add.image(BATH_DUCK.x, BATH_DUCK.y, 'bath_duck').setOrigin(0.5, 1).setScale(BATH_DUCK.scale).setDepth(BATH_DUCK.y - 40);
+    this.tweens.add({ targets: this.duck, y: BATH_DUCK.y - 3, angle: 3, duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
     this.litterFront = this.add.image(BATH_PROPS.litterFront[0], BATH_PROPS.litterFront[1], 'bath_litter_front').setOrigin(0).setDepth(5200).setVisible(false);
     this.waterG = this.add.graphics().setDepth(0.7);
     this.setupNap();
@@ -304,9 +309,10 @@ Object.assign(BedroomScene.prototype, {
       }
       case 'bath_duck': {
         m.completeBonus('duck');
-        const B = BATH_PROPS.duck.sprite;
-        this.add.circle(1544, 540, 10, 0xffffff, 0.8).setDepth(560);   // 水花
-        fly('duck', BATH_PROPS.duck.patch, B, { x: 1090, y: 815, arc: 260, depthBias: 0 }, -380, 900, spr => {
+        const d = this.duck; this.tweens.killTweensOf(d); d.destroy();
+        const sp = this.add.circle(BATH_DUCK.x, BATH_DUCK.y - 4, 10, 0xffffff, 0.85).setDepth(BATH_DUCK.y);   // 水花
+        this.tweens.add({ targets: sp, scale: 2.6, alpha: 0, duration: 500, onComplete: () => sp.destroy() });
+        fly('duck', null, [BATH_DUCK.x - 34, BATH_DUCK.y - 79, 68, 79], { x: 1090, y: 815, arc: 260, depthBias: 0 }, -380, 900, spr => {
           this.tweens.add({ targets: spr, y: spr.y - 18, duration: 140, yoyo: true, repeat: 1 });
           this.bathNoise(P, 1090, 730, '啾！'); window.SSMAudio && SSMAudio.sfx('fall');
         });
@@ -315,8 +321,8 @@ Object.assign(BedroomScene.prototype, {
       case 'bath_towel': {
         m.completeBonus('towel');
         const t = this.towel;
-        this.tweens.add({ targets: t, y: 720, x: t.x - 60, scaleY: BATH_TOWEL.scale * 0.3, angle: -8, duration: 420, ease: 'Quad.In',
-          onComplete: () => { t.setDepth(760); this.bathNoise(Math.round(P * 0.6), 1200, 680, '唰！'); window.SSMAudio && SSMAudio.sfx('land'); } });
+        this.tweens.add({ targets: t, y: 900, x: t.x - 40, scaleY: BATH_TOWEL.scale * 0.3, angle: -8, duration: 420, ease: 'Quad.In',
+          onComplete: () => { t.setDepth(905); this.bathNoise(Math.round(P * 0.6), 1480, 830, '唰！'); window.SSMAudio && SSMAudio.sfx('land'); } });
         return true;
       }
       case 'bath_litter': {

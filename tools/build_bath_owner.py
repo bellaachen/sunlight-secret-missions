@@ -15,4 +15,13 @@ for n, f, dx, dy in POSES:
     a = np.zeros(b.shape[:2], np.float32); a[Y0 + 12:Y1 - 12, X0 + 12:X1 - 12] = 1; a = cv2.GaussianBlur(a, (0, 0), 8)
     out = np.dstack([np.clip(g, 0, 255), a * 255]).astype(np.uint8)[Y0:Y1, X0:X1]
     cv2.imwrite(B + f"frames/{n}.png", out)
-print("ok  crop at", (X0, Y0))
+# 笑的那張：GPT 在睡衣領口畫了一件紅色內衣 → 改成睡衣的米色
+im = cv2.imread(B + "frames/laugh.png", cv2.IMREAD_UNCHANGED)
+hv = cv2.cvtColor(im[..., :3], cv2.COLOR_BGR2HSV).astype(int)
+red = (((hv[..., 0] <= 6) | (hv[..., 0] >= 172)) & (hv[..., 1] > 150) & (hv[..., 2] > 60)).astype(np.uint8)
+box = np.zeros_like(red); box[190:240, 130:175] = 1
+sel = cv2.dilate(red * box * 255, np.ones((3, 3), np.uint8)) > 0
+out = im.copy(); out[sel, :3] = np.median(im[225:240, 120:135, :3].reshape(-1, 3), axis=0).astype(np.uint8)
+out[..., :3] = np.where(sel[..., None], cv2.GaussianBlur(out[..., :3], (0, 0), 1.2), out[..., :3])
+cv2.imwrite(B + "frames/laugh.png", out)
+print("ok  crop at", (X0, Y0), "→ 再複製到 assets/bathroom/owner_<動作>.png")
