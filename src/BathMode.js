@@ -238,13 +238,13 @@ Object.assign(BedroomScene.prototype, {
     this.waterT = 0;
     // 會被撥動的道具（還沒撥之前就是背景圖的一部分；撥了才蓋補丁、變成會動的東西）
     const T = BATH_TOWEL;
-    this.towelBar = this.add.graphics().setDepth(859);   // 玻璃在浴缸前面：浴巾要蓋在浴缸邊緣上的阿光前面
+    this.towelBar = this.add.graphics().setDepth(861);   // 畫在浴巾上面，跟浴巾圖裡的桿子重疊成一根   // 玻璃在浴缸前面：浴巾要蓋在浴缸邊緣上的阿光前面
     // 玻璃上的毛巾掛鉤（貼在淋浴間玻璃外側，浴巾從一個點垂下來）
-    // 玻璃上的毛巾桿（跟玻璃一樣斜），浴巾扯掉之後桿子還在
-    const bw = 64, sl = 0.24;
-    this.towelBar.fillStyle(0x8f929a, 1).fillCircle(T.x - bw, T.y - bw * sl, 6).fillCircle(T.x + bw, T.y + bw * sl, 6)
-      .lineStyle(6, 0x9b9ea6, 1).lineBetween(T.x - bw, T.y - bw * sl, T.x + bw, T.y + bw * sl)
-      .lineStyle(2, 0xe6e8ee, 1).lineBetween(T.x - bw, T.y - bw * sl - 2, T.x + bw, T.y + bw * sl - 2);
+    // 毛巾桿：疊在浴巾圖本身那根桿子上（同一個位置、同一個斜度），浴巾扯掉之後桿子還在
+    const L = { x: T.x - 60, y: T.y + 4 }, R = { x: T.x + 64, y: T.y + 46 };
+    this.towelBar.fillStyle(0x8f929a, 1).fillCircle(L.x, L.y, 5).fillCircle(R.x, R.y, 5)
+      .lineStyle(5, 0x9b9ea6, 1).lineBetween(L.x, L.y, R.x, R.y)
+      .lineStyle(2, 0xeef0f4, 1).lineBetween(L.x, L.y - 2, R.x, R.y - 2);
     this.towel = this.add.image(T.x, T.y + 6, 'bath_towel').setOrigin(0.5, 0.02).setScale(T.scale).setDepth(860);
     // 小鴨子：蓋掉背景裡原本的位置，畫在左邊的水上，輕輕上下漂
     this.add.image(BATH_PROPS.duck.patch[0], BATH_PROPS.duck.patch[1], 'bath_patch_duck').setOrigin(0).setDepth(0.55);
