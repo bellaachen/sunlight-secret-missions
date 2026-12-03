@@ -16,7 +16,7 @@
  * ========================================================= */
 
 const DAY_MISSION = {
-  id: 'sun_nap', title: '偷偷曬太陽睡午覺', cardTitle: '🐾 午後的秘密任務',
+  id: 'sun_nap', title: '偷偷曬太陽睡午覺', cardTitle: '🐾 午後的秘密任務', finalText: '在陽光下睡午覺',
   successText: '在陽光裡睡著了 ☀️', failText: '被主人發現了！任務失敗', failBar: '被主人發現了…',
   steps: [{ id: 'findSun', text: '找到一塊陽光' }, { id: 'nap', text: '在陽光裡安靜睡午覺' }],
   napSeconds: 8,
@@ -315,6 +315,7 @@ Object.assign(BedroomScene.prototype, {
     this.load.spritesheet('dayowner', D.images.owner, { frameWidth: O.w, frameHeight: O.h });
     this.load.image('day_cup_patch', D.images.cup_patch);
     this.load.image('day_pencup', D.images.pencup);
+    this.load.image('day_fgmask', 'assets/bedroom_day/fg_mask.png');   // 書桌、椅子、主人的輪廓（tools 產生，房間座標 470,180 起）
     const TI = window.SUNLIGHT_TISSUE_INLINE;
     for (const k of DAY_TISSUE.frames) this.load.image(k, TI ? TI.images[k] : `assets/tissue/${k}.png`);
     if (D.images.owner_closed) this.load.spritesheet('dayowner_closed', D.images.owner_closed, { frameWidth: O.w, frameHeight: O.h });
@@ -325,6 +326,9 @@ Object.assign(BedroomScene.prototype, {
     if (window.SSM_DEV) { P.gain.pencup = P.prd.bonus; ssmStripMinorLabels(this.cfg, null); }
     this.ended = false; this.endReady = false;
     this.owner = new DeskOwner(this, D.meta.owner);
+    // 阿光在書桌、椅子後面（例：主人腳邊）：遮擋圖和主人圖層只蓋住真的有家具、主人的地方，桌子底下的空隙看得到阿光
+    if (this.renderer.type === Phaser.WEBGL && this.textures.exists('day_fgmask'))
+      this.dayFg = this.make.image({ x: 470, y: 180, key: 'day_fgmask', add: false }).setOrigin(0).createBitmapMask();
     // 筆筒：撥倒前畫在主人圖層裡；撥倒後蓋一塊「沒有筆筒」的補丁，筆筒變成會掉下去的物件
     this.penCupDone = false;
     // 床上的陽光（背景沒有畫，程式畫一塊柔和的光）
@@ -517,6 +521,11 @@ Object.assign(BedroomScene.prototype, {
     // 阿光在書桌、椅子後面時，主人圖層要蓋在阿光上面（不然空椅子的遮擋圖會蓋住主人）
     const behind = this.occluders.some(o => o.img.visible && (o.overlay === 'chair' || o.overlay === 'desk'));
     this.owner.img.setDepth(behind ? 5001 : 0.5);
+    if (this.dayFg && behind !== this.fgOn) {
+      this.fgOn = behind;
+      const objs = [this.owner.img, this.owner.patch, this.sil].concat(this.occluders.filter(o => o.overlay === 'chair' || o.overlay === 'desk').map(o => o.img));
+      objs.forEach(o => { if (o) behind ? o.setMask(this.dayFg) : o.clearMask(); });
+    }
     if (this.owner.patch) this.owner.patch.setDepth(this.owner.img.depth + 0.001);
     this.updateNap();
     this.updateWand();

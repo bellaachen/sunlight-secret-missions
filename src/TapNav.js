@@ -58,7 +58,9 @@ class TapNav {
     if (s.ended) { if (s.endReady) s.scene.restart(); return; }
     if (this.inBtn(u.x, u.y)) { s.setSneak(!s.sneakOn); return; }
     const hud = s.hud;
-    if (hud.pillRect && Phaser.Geom.Rectangle.Contains(hud.pillRect, u.x, u.y)) { hud.expandUntil = hud.t + 4000; return; }
+    // 點上方的任務膠囊：打開／收起任務卡；卡片打開時點卡片也會收起
+    if (hud.pillRect && Phaser.Geom.Rectangle.Contains(hud.pillRect, u.x, u.y)) { hud.toggleCard(); return; }
+    if (hud.cardShown && hud.cardRect && Phaser.Geom.Rectangle.Contains(hud.cardRect, u.x, u.y)) { hud.expandUntil = 0; return; }
     // 直式：點在上下兩條介面區（房間外面）→ 不動
     if (s.portrait) { const v = s.cameras.main; if (p.y < v.y || p.y > v.y + v.height) return; }
     if (s.bubble.visible && s.bubbleRect && Phaser.Geom.Rectangle.Contains(s.bubbleRect, x, y) && s.primaryAct) {

@@ -46,13 +46,20 @@ class MissionHUD {
     this.cardParts = [this.cardG, this.cardTitle, this.cardCount, this.cardName, ...this.rows];
     this.pillParts = [this.pillG, this.pillText];
     this.cardAlpha = 1; this.pillAlpha = 1; this.cardOpen = 0;
-    this.expandUntil = 4500;
+    this.taskMode = !!this.m.taskGoal;
+    if (this.taskMode) { this.cardG.setDepth(9100); [this.cardCount, this.cardName, ...this.rows].forEach(o => o.setDepth(9101)); }   // 打開時蓋在警覺值上面   // 五件搗蛋：任務卡收在上方膠囊裡，點膠囊才打開，不會自己跳出來擋路
+    this.expandUntil = this.taskMode ? 0 : 4500;
     this.tabKey = this.s.input.keyboard.addKey('TAB');
-    this.m.on('step', () => { this.expandUntil = Math.max(this.expandUntil, this.t + 3000); });
-    this.m.on('bonus', () => { this.expandUntil = Math.max(this.expandUntil, this.t + 3000); });
+    if (!this.taskMode) {
+      this.m.on('step', () => { this.expandUntil = Math.max(this.expandUntil, this.t + 3000); });
+      this.m.on('bonus', () => { this.expandUntil = Math.max(this.expandUntil, this.t + 3000); });
+    }
   }
 
+  toggleCard() { this.expandUntil = this.t < this.expandUntil ? 0 : this.t + (this.taskMode ? 8000 : 4000); }
+
   drawCard(dt, cat, location) {
+    if (this.taskMode) return this.drawTaskCard(dt, cat, location);
     const m = this.m, x = 24, y = 84 + this.cardDY, w = 440;
     const rowsY = 172 + this.cardDY, rowH = 34, n = this.rows.length;
     const h = rowsY - y + n * rowH + 14;
@@ -100,6 +107,53 @@ class MissionHUD {
       if (isBonus && s.points && !m.taskGoal) label += `（+${s.points}）`;
       this.rows[i].setText(label).setPosition(x + 56, ry).setColor(s.done ? '#9a8a7e' : active ? '#3d2a22' : isBonus ? '#a07a3a' : '#6b5d52')
         .setFontStyle(active ? '700' : '500');
+    });
+  }
+
+  /** 五件搗蛋：不分主任務。膠囊＝「搗蛋 X/5」，卡片＝6 件搗蛋＋最後去睡覺，從膠囊正下方展開 */
+  drawTaskCard(dt, cat, location) {
+    const m = this.m, x = 24, w = 440, rowH = 34;
+    const tasks = m.bonus.filter(b => !b.minor), napStep = m.steps[m.steps.length - 1];
+    const finalText = m.def.finalText || napStep.text, can = m.canNap;
+    const napping = m.napT > 0 && m.state === 'active';
+    let st = m.state === 'success' ? '任務完成' : m.state === 'failed' ? '任務失敗'
+      : can ? `最後：${finalText}` : `搗蛋 ${m.tasksDone}/${m.taskGoal}`;
+    if (napping) st += `　${(m.napT / 1000).toFixed(1)}/${m.def.napSeconds} 秒`;
+    const open = this.t < this.expandUntil || this.tabKey.isDown;
+    this.pillText.setText(`📍 ${location}　·　🐾 ${st}　${open ? '▴' : '▾'}`);
+    const pw = this.pillText.width + 44, pill = this.pillRect = new Phaser.Geom.Rectangle(x, 22, pw, 48);
+    this.pillG.clear().fillStyle(0xfffaf3, 0.94).fillRoundedRect(pill.x, pill.y, pill.width, pill.height, 24);
+
+    const y = 80, rowsY = y + 54, n = tasks.length + 1, h = rowsY - y + n * rowH + 12;
+    this.cardRect = new Phaser.Geom.Rectangle(x, y, w, h);
+    this.cardOpen = Phaser.Math.Linear(this.cardOpen, open ? 1 : 0, Math.min(1, dt / 120));
+    this.cardShown = this.cardOpen > 0.5;
+    // 阿光碰到膠囊就變淡（卡片是玩家自己打開的，不變淡）
+    const b = cat.sprite.getBounds();
+    if (this.portrait) { const c = this.s.cameras.main, Z = this.s.UIZ; b.setTo(c.x / Z + (b.x - c.worldView.x) * c.zoom / Z, c.y / Z + (b.y - c.worldView.y) * c.zoom / Z, b.width * c.zoom / Z, b.height * c.zoom / Z); }
+    const hitPill = !open && Phaser.Geom.Intersects.RectangleToRectangle(b, pill);
+    this.pillAlpha = Phaser.Math.Linear(this.pillAlpha, hitPill ? 0.22 : 1, Math.min(1, dt / 120));
+    this.pillParts.forEach(o => o.setAlpha(this.pillAlpha));
+    const ca = this.cardOpen;
+    this.cardParts.forEach(o => o.setAlpha(ca).setVisible(ca > 0.01));
+    this.cardTitle.setVisible(false);
+    this.rows.forEach((r, i) => { if (i >= n) r.setVisible(false); });
+    if (ca <= 0.01) return;
+
+    this.cardG.clear().fillStyle(0xfffaf3, 0.97).fillRoundedRect(x, y, w, h, 20);
+    this.cardName.setText(m.def.title).setPosition(x + 22, y + 14).setFontSize(23);
+    this.cardCount.setText(`搗蛋 ${m.tasksDone}/${m.taskGoal}`);
+    this.cardCount.setPosition(x + w - 22 - this.cardCount.width, y + 18);
+    const items = tasks.map(t => ({ text: t.text, done: t.done, fin: false }))
+      .concat([{ text: `最後：${finalText}` + (can ? '' : `（先搗蛋 ${m.tasksDone}/${m.taskGoal}）`), done: m.state === 'success', fin: true }]);
+    items.forEach((it, i) => {
+      const ry = rowsY + i * rowH, g = this.cardG, cx = x + 36, cy = ry + 13;
+      if (it.fin) g.lineStyle(1.5, 0xe6dccf, 1).lineBetween(x + 20, ry - 6, x + w - 20, ry - 6);
+      if (it.fin && can && m.state === 'active') g.fillStyle(0xf3e4d2, 1).fillRoundedRect(x + 12, ry - 2, w - 24, rowH - 4, 10);
+      if (it.done) { g.fillStyle(0x7fb48a, 1).fillCircle(cx, cy, 10); g.lineStyle(3, 0xffffff, 1).lineBetween(cx - 5, cy, cx - 1, cy + 4).lineBetween(cx - 1, cy + 4, cx + 6, cy - 4); }
+      else g.lineStyle(2.5, it.fin ? (can ? 0xc98a5e : 0xcdbfae) : 0xd8a24a, 1).strokeCircle(cx, cy, 9);
+      this.rows[i].setVisible(true).setText(it.text).setPosition(x + 56, ry)
+        .setColor(it.done ? '#9a8a7e' : it.fin ? (can ? '#3d2a22' : '#9a8a7e') : '#6b5d52').setFontStyle(it.fin && can ? '700' : '500');
     });
   }
 
@@ -168,7 +222,7 @@ class MissionHUD {
   /* ---------------- 腳邊目標與睡覺進度 ---------------- */
   drawFeet(cat) {
     const m = this.m, z = m.def.feetZone, g = this.feetG.clear(), ng = this.napG.clear();
-    const show = m.state === 'active' && m.isDone('onBed') && !m.isDone('nap');
+    const show = m.state === 'active' && (m.taskGoal ? m.canNap : m.isDone('onBed')) && !m.isDone('nap');
     if (show) {
       const pulse = 0.35 + 0.25 * Math.sin(this.t / 260);
       g.fillStyle(0xfff3d6, pulse * 0.5).fillEllipse(z.x, z.y, z.rx * 2, z.ry * 2);

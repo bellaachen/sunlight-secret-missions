@@ -250,7 +250,7 @@ class BedroomScene extends Phaser.Scene {
     // dev 版「五件搗蛋」：水杯、筆電、檯燈、三個玩具各算一件，做滿 5 件才能在主人腳邊睡著
     if (window.SSM_DEV) {
       const d = this.cfg.missions[0];
-      d.taskGoal = 5;
+      d.taskGoal = 5; d.finalText = d.finalText || '在主人腳邊睡著';
       d.bonus = (d.bonus || []).filter(b => b.id !== 'toys');
       const tn = { fish: '小魚', yarn: '毛線球', feather: '逗貓棒' };
       if (this.props) {
@@ -783,7 +783,8 @@ class BedroomScene extends Phaser.Scene {
       : item ? { key: 'E', label: item.label, kind: 'interact' } : null;
     const locked = !primary && this.lockedHint();
     this.primaryAct = jump || item || null;
-    if (primary && !this.busy) {
+    // 點擊操作（手機、滑鼠）不顯示阿光頭上的提示泡泡：點哪裡就去哪裡，泡泡反而會誤導（例：在書桌上還寫「跳到床上」）
+    if (primary && !this.busy && !this.touch && !this.mouseNav) {
       this.bubbleText.setText(this.touch ? `👆 ${primary.label}` : `${primary.key}  ${primary.label}`);
       const w = this.bubbleText.width + 36, h = 44, by = s.y - s.displayHeight - 30;
       this.bubbleBg.clear().fillStyle(0xfffaf3, 0.95).fillRoundedRect(-w / 2, -h / 2, w, h, 22)
