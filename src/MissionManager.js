@@ -65,6 +65,15 @@ class MissionManager extends Phaser.Events.EventEmitter {
     if (onBed) this.complete('onBed');
     if (this.isDone('onBed') && inFeet) this.complete('reachFeet');
 
+    // 五件搗蛋：在主人腳邊點兩下才會睡（requestNap），站著不會自己睡
+    if (this.taskGoal) {
+      if (!this.wantNap) return;
+      if (!inFeet || (ctx.moving && this.elapsed - this.wantAt > 400) || !this.canNap) { this.wantNap = false; if (this.napT > 0) { this.napT = 0; this.emit('napReset'); } return; }
+      this.napT += dt;
+      this.emit('napProgress', this.napT, this.def.napSeconds * 1000);
+      if (this.napT >= this.def.napSeconds * 1000) { this.complete('nap'); this.finish('success', ctx.alert); }
+      return;
+    }
     const napping = this.isDone('reachFeet') && !this.isDone('nap');
     if (napping && !this.canNap) this.blockNap(inFeet);
     else if (napping) {
@@ -79,8 +88,17 @@ class MissionManager extends Phaser.Events.EventEmitter {
     }
   }
 
+  /** 點兩下想睡覺：'ok' | 'spot'（不在腳邊）| 'tasks'（搗蛋不夠）| 'no' */
+  requestNap(level, x, y) {
+    if (this.state !== 'active') return 'no';
+    if (level !== 'bed' || !this.inFeet(x, y)) return 'spot';
+    if (!this.canNap) { this._nagged = false; this.blockNap(true); return 'tasks'; }
+    this.wantNap = true; this.wantAt = this.elapsed; return 'ok';
+  }
+
   /** 阿光正在腳邊睡覺（給 AlertSystem 讓主人放鬆用） */
-  get napping() { return this.state === 'active' && this.canNap && this.isDone('reachFeet') && !this.isDone('nap') && this.napT > 0; }
+  get napping() { if (this.taskGoal) return this.state === 'active' && this.canNap && !!this.wantNap && !this.isDone('nap') && this.napT > 0;
+    return this.state === 'active' && this.canNap && this.isDone('reachFeet') && !this.isDone('nap') && this.napT > 0; }
 
   fail(alert) { this.finish('failed', alert); }
 

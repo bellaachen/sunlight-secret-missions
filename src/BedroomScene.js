@@ -580,12 +580,19 @@ class BedroomScene extends Phaser.Scene {
     });
   }
 
-  /** 點兩下阿光、貓窩、洞口：想在這裡睡覺（白天） */
+  /** 這個位置能不能睡（白天：陽光、貓窩、洞；夜晚：主人腳邊） */
+  napSpotAt(level, x, y) {
+    const m = this.missionMgr;
+    if (m.spotAt) return !!m.spotAt(level, x, y);
+    return level === 'bed' && m.inFeet(x, y);
+  }
+
+  /** 點兩下阿光、貓窩、洞口：想在這裡睡覺 */
   requestNap() {
     const m = this.missionMgr;
-    if (!this.day || !m.requestNap || this.busy || this.ended) return;
+    if (!m.requestNap || !m.taskGoal || this.busy || this.ended) return;
     const s = this.cat.sprite, r = m.requestNap(this.level, s.x, s.y);
-    if (r === 'spot') this.showToast('這裡睡不著……找個暖暖的、舒服的地方');
+    if (r === 'spot') this.showToast(this.day ? '這裡睡不著……找個暖暖的、舒服的地方' : '要在主人腳邊才睡得著');
   }
 
   lockedHint() {

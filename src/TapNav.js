@@ -78,13 +78,17 @@ class TapNav {
     // 先看點到什麼：物品、玩具就算剛好在阿光身上也照樣算（例：鍵盤就在阿光旁邊，第二下常點到阿光）
     const g = this.interpret(x, y), key = g && (g.toy || (g.type === 'item' && g.zone));
     const b = cat.getBounds(); Phaser.Geom.Rectangle.Inflate(b, 12, 12);
-    if (!key && (!g || g.type === 'walk') && (this.goal || s.cat.moving) && Phaser.Geom.Rectangle.Contains(b, x, y)) { this.stop(); s.showToast('停下來了'); return; }
+    const L0 = this.lastTap, isSecond = L0 && L0.walk && performance.now() - L0.t < 500 && Math.hypot(x - L0.x, y - L0.y) < 60;   // 點兩下的第二下，不算「點阿光停下」
+    if (!key && !isSecond && (!g || g.type === 'walk') && (this.goal || s.cat.moving) && Phaser.Geom.Rectangle.Contains(b, x, y)) { this.stop(); s.showToast('停下來了'); return; }
     this.goal = g;
     // 點兩下阿光自己、地板同一個地方、貓窩／洞口：走過去之後睡覺（白天）
     if (!key && g) {
       const now = performance.now(), L = this.lastTap, onCat = Phaser.Geom.Rectangle.Contains(b, x, y);
-      if (L && L.walk && now - L.t < 500 && Math.hypot(x - L.x, y - L.y) < 60) { g.dbl = true; g.nap = true; this.lastTap = null; if (onCat || L.onCat) { this.goal = null; s.requestNap(); return; } }
-      else { this.lastTap = { walk: true, x, y, t: now, onCat }; if (onCat && !s.cat.moving) { this.goal = null; return; } }   // 點一下站著的阿光：不動，等第二下
+      if (L && L.walk && now - L.t < 500 && Math.hypot(x - L.x, y - L.y) < 60) { g.dbl = true; g.nap = true; this.lastTap = null;
+        // 點在阿光身上：就地睡；但點的地方本身就是能睡的地方（例：阿光站在主人腳邊旁），走過去再睡
+        if ((onCat || L.onCat) && !(g.type === 'walk' && s.napSpotAt(g.level, g.x, g.y) && Math.hypot(g.x - s.cat.sprite.x, g.y - s.cat.sprite.y) > 20)) { this.goal = null; s.requestNap(); return; }
+        this.goal = g; }
+      else { this.lastTap = { walk: true, x, y, t: now, onCat }; if (onCat && !s.cat.moving && !(g.type === 'walk' && s.napSpotAt(g.level, g.x, g.y))) { this.goal = null; return; } }   // 點一下站著的阿光：不動，等第二下
     }
     // 點一下＝走過去（走到玩具、鍵盤會順便撥到、踩到）；點兩下＝特別的動作（撥倒、闔上、抽衛生紙、叼起來、躺上去）
     if (key) {
