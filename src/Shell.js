@@ -198,7 +198,12 @@ const SSMShell = (() => {
 #ssm-pause{position:fixed;right:calc(env(safe-area-inset-right,0px) + 10px);top:calc(env(safe-area-inset-top,0px) + 10px);z-index:99;width:46px;height:46px;border-radius:23px;border:0;background:rgba(46,37,56,.9);color:#F4E9DD;display:none;place-items:center;cursor:pointer}
 body.ssm-ingame #ssm-pause{display:grid}
 body.ssm-shell-open{overflow:hidden}
-#ssm-shell .ckb.on{background:#D9902F!important;color:#fff!important;border:0!important}`;
+#ssm-shell .ckb.on{background:#D9902F!important;color:#fff!important;border:0!important}
+#ssm-shell .ava .hat.im{left:58.4%;top:-47.5%;width:97.6%}
+#ssm-shell .ava .hat.im img{width:100%;height:auto;border-radius:0;object-fit:contain;object-position:center;display:block}
+#ssm-shell .dstage .ava{width:140px;height:140px;margin-bottom:10px}
+#ssm-shell .dstage .ava .hat.im{left:57.2%;top:-40.6%;width:83.5%}
+#ssm-shell .item img{width:58px;height:46px;object-fit:contain}`;
 
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -218,6 +223,11 @@ body.ssm-shell-open{overflow:hidden}
     straw: { name: '小草帽', how: '夜晚加分任務', svg: '<svg viewBox="0 0 48 36" aria-hidden="true"><ellipse cx="24" cy="27" rx="22" ry="6" fill="#E9C77B" stroke="#B88A3A" stroke-width="1.5"/><path d="M12 26c0-12 6-18 12-18s12 6 12 18z" fill="#F2D592" stroke="#B88A3A" stroke-width="1.5"/><path d="M12.5 22h23" stroke="#C2513A" stroke-width="3"/></svg>' },
     beanie:{ name: '毛線帽', how: '白天加分任務', svg: '<svg viewBox="0 0 48 36" aria-hidden="true"><circle cx="24" cy="6" r="4.5" fill="#F4E9DD" stroke="#9E7F6A" stroke-width="1.3"/><path d="M8 29c0-13 7-20 16-20s16 7 16 20z" fill="#8FB7A0" stroke="#55806A" stroke-width="1.5"/><rect x="6" y="26" width="36" height="8" rx="3" fill="#6E9A82" stroke="#55806A" stroke-width="1.5"/></svg>' },
     beret: { name: '貝雷帽', price: '[價格]', svg: '<svg viewBox="0 0 48 36" aria-hidden="true"><path d="M23 6l2-4" stroke="#3E4A66" stroke-width="2.5" stroke-linecap="round"/><ellipse cx="24" cy="20" rx="21" ry="11" fill="#5B6E8C" stroke="#3E4A66" stroke-width="1.5"/><path d="M8 26c5 4 27 4 32 0" fill="none" stroke="#3E4A66" stroke-width="2"/></svg>' },
+    // GPT 畫的帽子（assets/hats/，512×512 透明，帽緣寬 300、底邊 y=400、置中）
+    bunny: { name: '兔耳朵帽', price: '[價格]', img: 'assets/hats/hat_bunny.webp' },
+    cow:   { name: '乳牛帽', price: '[價格]', img: 'assets/hats/hat_cow.webp' },
+    lubu:  { name: '武將頭冠', price: '[價格]', img: 'assets/hats/hat_lubu.webp' },
+    shark: { name: '鯊魚帽', price: '[價格]', img: 'assets/hats/hat_shark.webp' },
     crown: { name: '皇冠', price: '[價格]', svg: '<svg viewBox="0 0 48 36" aria-hidden="true"><path d="M6 30L4 8l11 10 9-14 9 14 11-10-2 22z" fill="#F2C24F" stroke="#B88A1E" stroke-width="1.5" stroke-linejoin="round"/><circle cx="24" cy="21" r="3" fill="#E86A5A"/><circle cx="13" cy="24" r="2" fill="#6FA8DC"/><circle cx="35" cy="24" r="2" fill="#6FA8DC"/></svg>' },
   };
   const LEVELS = {
@@ -263,7 +273,11 @@ body.ssm-shell-open{overflow:hidden}
   const starsOf = c => Object.values((c && c.stars) || {}).reduce((a, b) => a + b, 0);
   const clearedOf = c => Object.values((c && c.stars) || {}).filter(v => v > 0).length;
   const starStr = n => '★'.repeat(n) + '☆'.repeat(5 - n);
-  const avaHTML = (id, hat) => `<img src="${pic(id)}" alt="">${hat && hat !== 'none' && HATS[hat] ? `<span class="hat">${HATS[hat].svg}</span>` : ''}`;
+  const hatArt = h => h.img ? `<img src="${h.img}" alt="">` : h.svg;
+  const avaHTML = (id, hat) => {
+    const h = hat && hat !== 'none' && HATS[hat];
+    return `<img src="${pic(id)}" alt="">${h ? `<span class="hat${h.img ? ' im' : ''}">${hatArt(h)}</span>` : ''}`;
+  };
   const A = () => window.SSMAudio;
   const meow = id => { if (A() && id && id !== 'locked') A().sfx('meow_' + id); };
   const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} };
@@ -484,7 +498,7 @@ body.ssm-shell-open{overflow:hidden}
     $('#items', root).innerHTML = Object.entries(HATS).map(([k, h]) => {
       const own = S.owned[k];
       const sub = own ? (k === 'none' ? '' : '已擁有') : (h.price ? h.price : h.how + '取得');
-      return `<button class="item${own ? '' : ' lock'}" data-hat="${k}" aria-pressed="${k === tryHat}">${h.svg}<span>${h.name}</span>${sub ? `<span class="s">${sub}</span>` : ''}</button>`;
+      return `<button class="item${own ? '' : ' lock'}" data-hat="${k}" aria-pressed="${k === tryHat}">${hatArt(h)}<span>${h.name}</span>${sub ? `<span class="s">${sub}</span>` : ''}</button>`;
     }).join('');
   }
   function renderSwitch() {
