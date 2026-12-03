@@ -18,7 +18,7 @@ def clean(m, close=5):
     cs, _ = cv2.findContours(m, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE); cv2.drawContours(m, cs, -1, 255, -1)
     return m
 
-def prop(name, poly, shift, keep=None, grow=4):
+def prop(name, poly, shift, keep=None, grow=4, water=None):
     """poly：手描的輪廓（房間座標）；shift：補丁從哪裡借（同一面牆／同一片水，往旁邊平移 (dx, dy) 的地方）；
     keep(H,S,V)：輪廓裡要保留的像素（例：牙刷之間的牆不要），不給就整塊"""
     m = np.zeros(room.shape[:2], np.uint8); cv2.fillPoly(m, [np.array(poly, np.int32)], 255)
@@ -35,7 +35,13 @@ def prop(name, poly, shift, keep=None, grow=4):
         cv2.line(src, (206, 476), (252, 474), (205, 207, 212), 2, cv2.LINE_AA)
     elif shift is None: src = cv2.inpaint(room, cv2.dilate(md, np.ones((5, 5), np.uint8)), 12, cv2.INPAINT_NS)   # 平平的牆：用周圍補
     else: src = np.roll(np.roll(room, -shift[1], 0), -shift[0], 1)          # 補丁的內容 = 旁邊那塊
-    P = (x - grow - 8, y - grow - 8, x + w + grow + 8, y + h + grow + 8)
+    fx, fy, fw, fh = cv2.boundingRect(md)                 # 補丁範圍用整個輪廓（不是摳出來的 sprite），不然邊緣會被切成直線
+    P = (fx - 10, fy - 10, fx + fw + 10, fy + fh + 10)
+    if water is not None:                                 # 只蓋水面，不蓋到浴缸邊緣
+        wm = ((H_ >= 92) & (H_ <= 128) & (S_ > 50)).astype(np.uint8) * 255
+        wm = cv2.morphologyEx(wm, cv2.MORPH_CLOSE, np.ones((25, 25), np.uint8))
+        wm = cv2.bitwise_or(wm, full)
+        md = cv2.bitwise_and(md, cv2.erode(wm, np.ones((3, 3), np.uint8)))
     patch = cv2.cvtColor(src, cv2.COLOR_BGR2BGRA); patch[..., 3] = cv2.GaussianBlur(md, (0, 0), 3)
     cv2.imwrite(B + f"patch_{name}.png", patch[P[1]:P[3], P[0]:P[2]])
     meta[name] = {"sprite": [x, y, w, h], "patch": [P[0], P[1]]}
@@ -47,7 +53,7 @@ _body = np.zeros(room.shape[:2], bool); _body[334:381, 481:522] = True      # �
 prop("cup", [(480, 337), (484, 325), (477, 296), (481, 280), (503, 282), (502, 324), (507, 318), (512, 280), (534, 282), (532, 302), (518, 331), (521, 338), (520, 380), (482, 380)], None,
      keep=lambda H, S, V: _body | ~((S >= 30) & (S <= 105) & (H <= 22) & (V > 150) & (V < 252)))
 # 小鴨子（含水裡的倒影）：補丁借左邊的水
-prop("duck", [(1508, 470), (1560, 466), (1588, 500), (1592, 556), (1506, 556), (1504, 520)], (-110, -22),
+prop("duck", [(1508, 470), (1560, 466), (1588, 500), (1592, 556), (1506, 556), (1504, 520)], (-124, -30), water=True, grow=7,
      keep=lambda H, S, V: ((H >= 5) & (H <= 34) & (S > 120) & (V > 120)) | (V < 70))
 
 # 浴巾（舊版 GPT 圖裡掛在玻璃外的藍色浴巾）

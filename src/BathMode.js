@@ -15,9 +15,9 @@
  * ========================================================= */
 
 const BATH_PROPS = {        // tools/build_bath_props.py → assets/bathroom/props.json
-  tp: { sprite: [204, 454, 48, 68], patch: [193, 443] },
-  cup: { sprite: [480, 280, 54, 101], patch: [468, 268] },
-  duck: { sprite: [1507, 470, 76, 79], patch: [1495, 458] },
+  tp: { sprite: [197, 453, 55, 70], patch: [184, 440] },
+  cup: { sprite: [477, 280, 58, 101], patch: [463, 266] },
+  duck: { sprite: [1507, 470, 76, 79], patch: [1487, 449] },
   litterFront: [636, 516],
 };
 const BATH_OWNER = { x: 20, y: 280 };
@@ -84,7 +84,8 @@ function ssmApplyBath() {
       target: [300, 370, 440, 510, 580].map(x => ({ x, y: 425 - (x - 300) * 0.125 })), level: 'sink' },
     // 浴缸：淋浴間有玻璃擋著，只能從開著的門口跳進去（門口前面一大塊都算）
     { id: 'tub', type: 'jump', label: '跳上浴缸邊緣', point: { x: 1300, y: 500 }, radius: 60, requires: ['floor'],
-      approach: [{ x: 975, y: 650, radius: 95 }, { x: 1010, y: 705, radius: 80 }, { x: 930, y: 640, radius: 80 }],
+      approach: [{ x: 975, y: 650, radius: 95 }, { x: 1010, y: 705, radius: 80 }, { x: 930, y: 640, radius: 80 },
+        { x: 1110, y: 700, radius: 75 }, { x: 1200, y: 735, radius: 85 }, { x: 1290, y: 762, radius: 72 }, { x: 1215, y: 805, radius: 55 }],   // 整塊踏墊都能跳
       target: [{ x: 1120, y: 474 }, { x: 1160, y: 484 }], level: 'tub' },
     { id: 'litter', type: 'enter', label: '跳進貓砂盆', point: { x: 785, y: 560 }, radius: 70, requires: ['floor'],
       approach: [{ x: 700, y: 668, radius: 75 }, { x: 785, y: 668, radius: 75 }, { x: 880, y: 650, radius: 75 }, { x: 960, y: 590, radius: 60 }],
@@ -128,7 +129,7 @@ class BathOwner extends Phaser.Events.EventEmitter {
   update(dt) {
     this.t += dt;
     const T = this.t;
-    this.q.setVisible(this.state === 'pause' || this.state === 'notice');
+    this.q.setVisible(this.state === 'pause' || (this.state === 'notice' && !this.s.textures.exists('bath_owner_caught')));   // 嚇一跳那張自己有「!?」
     switch (this.state) {
       case 'scroll':
         this.show('scroll'); this.watching = false;
@@ -149,7 +150,7 @@ class BathOwner extends Phaser.Events.EventEmitter {
         if (T > DAY_ALERT.prd.look) { this.state = 'scroll'; this.t = 0; this.nextLook = this.gap(); this.laughAt = this.pickLaugh(); this.emit('back'); }
         break;
       case 'notice':
-        this.show('look'); this.q.setText('！').setColor('#d9534f');
+        this.show(this.s.textures.exists('bath_owner_caught') ? 'caught' : 'look'); this.q.setText('！').setColor('#d9534f');
         this.img.y = BATH_OWNER.y + (T < 400 ? -Math.sin(T / 400 * Math.PI) * 10 : 0);
         if (T > 1300 && !this.noticed) { this.noticed = true; this.emit('noticeComplete'); }
         break;
@@ -173,7 +174,8 @@ class BathHUD extends DayHUD {
     this.lensParts.forEach(o => o.setVisible(false));
     const s = this.s, cx = this.W / 2, cy = this.H / 2 - 90, R = Math.min(190, this.W * 0.34), sc = R / 78;
     const bg = s.add.graphics().setDepth(9610).fillStyle(0xd2694f, 0.35).fillCircle(cx, cy, R + 22).fillStyle(0xf7e4d4, 1).fillCircle(cx, cy, R);
-    const img = s.add.image(cx - BATH_FACE.x * sc, cy - (BATH_FACE.y - 22) * sc, 'bath_owner_look').setOrigin(0).setScale(sc).setDepth(9611);
+    const key = s.textures.exists('bath_owner_caught') ? 'bath_owner_caught' : 'bath_owner_look';   // 嚇一跳的那張（GPT）
+    const img = s.add.image(cx - BATH_FACE.x * sc, cy - (BATH_FACE.y - 22) * sc, key).setOrigin(0).setScale(sc).setDepth(9611);
     const mg = s.make.graphics({ add: false }).fillStyle(0xffffff).fillCircle(cx, cy, R);
     img.setMask(mg.createGeometryMask());
     const ring = s.add.graphics().setDepth(9612).lineStyle(10, 0xfffaf3, 1).strokeCircle(cx, cy, R).lineStyle(3, 0xd2694f, 1).strokeCircle(cx, cy, R + 9);
@@ -221,7 +223,7 @@ Object.assign(BedroomScene.prototype, {
   preloadBath() {
     const A = 'assets/bathroom/';
     if (this.textures.exists('bath_owner_scroll')) return;
-    ['scroll', 'look', 'laugh'].forEach(n => this.load.image('bath_owner_' + n, A + `owner_${n}.png`));
+    ['scroll', 'look', 'laugh', 'caught'].forEach(n => this.load.image('bath_owner_' + n, A + `owner_${n}.png`));
     ['tp', 'cup', 'duck', 'towel'].forEach(n => this.load.image('bath_' + n, A + `sprite_${n}.png`));
     ['tp', 'cup', 'duck'].forEach(n => this.load.image('bath_patch_' + n, A + `patch_${n}.png`));
     this.load.image('bath_litter_front', A + 'litter_front.png');
@@ -238,8 +240,11 @@ Object.assign(BedroomScene.prototype, {
     const T = BATH_TOWEL;
     this.towelBar = this.add.graphics().setDepth(859);   // 玻璃在浴缸前面：浴巾要蓋在浴缸邊緣上的阿光前面
     // 玻璃上的毛巾掛鉤（貼在淋浴間玻璃外側，浴巾從一個點垂下來）
-    this.towelBar.fillStyle(0x8f929a, 1).fillCircle(T.x, T.y - 4, 9).fillStyle(0xd9dce2, 1).fillCircle(T.x - 2, T.y - 6, 4)
-      .lineStyle(4, 0x9b9ea6, 1).beginPath().arc(T.x, T.y + 4, 8, Math.PI, 0, true).strokePath();
+    // 玻璃上的毛巾桿（跟玻璃一樣斜），浴巾扯掉之後桿子還在
+    const bw = 64, sl = 0.24;
+    this.towelBar.fillStyle(0x8f929a, 1).fillCircle(T.x - bw, T.y - bw * sl, 6).fillCircle(T.x + bw, T.y + bw * sl, 6)
+      .lineStyle(6, 0x9b9ea6, 1).lineBetween(T.x - bw, T.y - bw * sl, T.x + bw, T.y + bw * sl)
+      .lineStyle(2, 0xe6e8ee, 1).lineBetween(T.x - bw, T.y - bw * sl - 2, T.x + bw, T.y + bw * sl - 2);
     this.towel = this.add.image(T.x, T.y + 6, 'bath_towel').setOrigin(0.5, 0.02).setScale(T.scale).setDepth(860);
     // 小鴨子：蓋掉背景裡原本的位置，畫在左邊的水上，輕輕上下漂
     this.add.image(BATH_PROPS.duck.patch[0], BATH_PROPS.duck.patch[1], 'bath_patch_duck').setOrigin(0).setDepth(0.55);
@@ -373,14 +378,15 @@ Object.assign(BedroomScene.prototype, {
     const wg = this.waterG.clear();
     if (this.waterT > 0) {
       const a = Math.min(1, this.waterT / 600);
-      const tt = this.time.now, top = 361, bot = 401, wob = Math.sin(tt / 70) * 1.2, cx = 341;
-      const fill = Math.min(1, (BATH_WATER_MS - this.waterT) / 2500);                    // 盆子裡慢慢積水
-      wg.fillStyle(0x9fd4ff, 0.45 * a * fill).fillEllipse(cx - 4, bot - 2, 40 + 70 * fill, 10 + 14 * fill);
-      wg.fillStyle(0xbfe3ff, 0.6 * a).fillRoundedRect(cx - 9 + wob, top, 18, bot - top, 8);      // 水柱（粗）
-      wg.fillStyle(0xe8f6ff, 0.9 * a).fillRoundedRect(cx - 4 + wob, top, 9, bot - top, 4);
-      for (let i = 0; i < 4; i++) wg.fillStyle(0xffffff, 0.85 * a).fillRect(cx - 1 + wob, top + ((tt / 18 + i * 11) % (bot - top - 6)), 3, 7);   // 往下流的亮光
-      wg.fillStyle(0xd9efff, 0.7 * a).fillEllipse(cx, bot, 58, 14).fillStyle(0xffffff, 0.7 * a).fillEllipse(cx, bot - 1, 30, 7);   // 水花
-      for (let i = 0; i < 10; i++) { const ph = (tt / 260 + i / 10) % 1, ang = i * 0.63; wg.fillStyle(0xe8f6ff, 0.9 * a * (1 - ph)).fillCircle(cx + Math.cos(ang) * 36 * ph, bot - 3 - Math.sin(Math.PI * ph) * 20, 2.6); }
+      // 從出水口（347, 368）流到洗手盆底（排水孔 338, 404），水積在盆子裡
+      const tt = this.time.now, x0 = 347, y0 = 368, x1 = 342, y1 = 406, wob = Math.sin(tt / 70) * 0.8;
+      const fill = Math.min(1, (BATH_WATER_MS - this.waterT) / 2500);
+      wg.fillStyle(0x9fd4ff, 0.5 * a).fillEllipse(350, 410, 50 + 80 * fill, 10 + 10 * fill);          // 盆子裡的水（不超出盆子）
+      wg.fillStyle(0xbfe3ff, 0.7 * a).fillPoints([{ x: x0 - 6 + wob, y: y0 }, { x: x0 + 6 + wob, y: y0 }, { x: x1 + 8, y: y1 }, { x: x1 - 8, y: y1 }], true);   // 水柱
+      wg.fillStyle(0xf0f9ff, 0.95 * a).fillPoints([{ x: x0 - 2 + wob, y: y0 }, { x: x0 + 3 + wob, y: y0 }, { x: x1 + 3, y: y1 }, { x: x1 - 3, y: y1 }], true);
+      for (let i = 0; i < 3; i++) { const k = ((tt / 300) + i / 3) % 1; wg.fillStyle(0xffffff, 0.9 * a).fillRect(x0 + (x1 - x0) * k - 1, y0 + (y1 - y0) * k, 3, 6); }
+      wg.fillStyle(0xe2f3ff, 0.8 * a).fillEllipse(x1, y1, 34, 9).fillStyle(0xffffff, 0.8 * a).fillEllipse(x1, y1 - 1, 16, 4);   // 打在盆底的水花
+      for (let i = 0; i < 8; i++) { const ph = (tt / 240 + i / 8) % 1, ang = i * 0.79; wg.fillStyle(0xe8f6ff, 0.9 * a * (1 - ph)).fillCircle(x1 + Math.cos(ang) * 22 * ph, y1 - 2 - Math.sin(Math.PI * ph) * 10, 2); }
     }
     this.litterFront.setVisible(this.level === 'litter');
     this.missionMgr.update(dt, { level: this.level, x: s.x, y: s.y, moving: cat.moving, busy: this.busy, alert: this.alertSys });

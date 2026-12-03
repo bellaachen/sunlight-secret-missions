@@ -5,9 +5,19 @@ import cv2, numpy as np
 B = "references/bathroom/"
 b = cv2.imread(B + "bathroom_night_base.png").astype(np.float32)
 X0, Y0, X1, Y1 = 20, 280, 300, 760
-POSES = [("scroll", "owner_42bcc623.png", 11, 1), ("look", "owner_69554b88.png", 4, -1), ("laugh", "owner_67673fe8.png", 10, 1)]
+POSES = [("scroll", "owner_42bcc623.png", 11, 1), ("look", "owner_69554b88.png", 4, -1), ("laugh", "owner_67673fe8.png", 10, 1),
+         ("caught", "owner_caught_gpt.png", None, None)]          # 被發現：嚇一跳（平移量自動找）
+
+def find_shift(g):
+    E = lambda a: cv2.Canny(cv2.cvtColor(a.astype(np.uint8), cv2.COLOR_BGR2GRAY), 60, 140).astype(np.float32)
+    eb, eg = E(b), E(g); m = np.ones_like(eb); m[250:780, 0:320] = 0
+    best = max(((np.roll(np.roll(eg, dy, 0), dx, 1) * eb * m)[40:-40, 40:-40].sum(), dx, dy) for dy in range(-14, 15) for dx in range(-14, 15))
+    return best[1], best[2]
 for n, f, dx, dy in POSES:
-    g = np.roll(np.roll(cv2.imread(B + f).astype(np.float32), dy, 0), dx, 1)
+    g = cv2.imread(B + f).astype(np.float32)
+    if g.shape[:2] != b.shape[:2]: g = cv2.resize(g, (b.shape[1], b.shape[0]), interpolation=cv2.INTER_AREA)
+    if dx is None: dx, dy = find_shift(g); print(n, "shift", dx, dy)
+    g = np.roll(np.roll(g, dy, 0), dx, 1)
     ring = np.zeros(b.shape[:2], bool); ring[Y0:Y1, X0:X1] = True; ring[Y0 + 30:Y1 - 30, X0 + 30:X1 - 30] = False
     for c in range(3):
         gs, bs = g[..., c][ring], b[..., c][ring]
