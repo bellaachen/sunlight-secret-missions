@@ -40,8 +40,12 @@ cx0, cy0, cx1, cy1 = CUP
 mask = np.zeros(f0.shape[:2], np.uint8); mask[cy0:cy1, cx0:cx1] = 255
 filled = cv2.inpaint(f0, cv2.dilate(mask, np.ones((5, 5), np.uint8)), 7, cv2.INPAINT_TELEA)
 P = (cx0 - 8, cy0 - 8, cx1 + 8, cy1 + 8)
+# GPT 畫的「沒有筆筒」版（references/owner_day/gpt_no_pencup.png，和 type_00 對齊）有的話用它，比 inpaint 乾淨
+_g = cv2.imread("references/owner_day/gpt_no_pencup.png")
+if _g is not None: filled = cv2.resize(_g, (f0.shape[1], f0.shape[0]), interpolation=cv2.INTER_AREA)
 patch = Image.fromarray(cv2.cvtColor(filled[P[1]:P[3], P[0]:P[2]], cv2.COLOR_BGR2RGB)).convert("RGBA")
 pa = np.zeros((P[3] - P[1], P[2] - P[0]), np.uint8); pa[4:-4, 4:-4] = 255
+pa[:, cx1 + 3 - P[0]:] = 0                        # 右邊是書，GPT 畫的書差一點點位置 → 不蓋
 patch.putalpha(Image.fromarray(cv2.GaussianBlur(pa, (0, 0), 2)))
 hsv = cv2.cvtColor(f0[cy0:cy1, cx0:cx1], cv2.COLOR_BGR2HSV)
 Hh, S, V = hsv[..., 0].astype(int), hsv[..., 1].astype(int), hsv[..., 2].astype(int)
