@@ -66,17 +66,23 @@ class TapNav {
     if (s.bubble.visible && s.bubbleRect && Phaser.Geom.Rectangle.Contains(s.bubbleRect, x, y) && s.primaryAct) {
       this.stop(); s.perform(s.primaryAct); return;
     }
-    if (s.busy) return;
+    // 第二下剛好碰到阿光在踩鍵盤（忙碌中）：記下來，踩完就接著躺上去
+    if (s.busy) {
+      const g2 = this.interpret(x, y), k2 = g2 && (g2.toy || (g2.zone && g2.zone.dbl && g2.zone)), L = this.lastTap;
+      if (k2 && L && L.key === k2 && performance.now() - L.t < 500) { g2.dbl = true; this.goal = g2; this.lastTap = null; }
+      return;
+    }
     // 正在走的時候點阿光 → 停下（沒在走的時候點到阿光，就當成點那個位置）
+    // 先看點到什麼：物品、玩具就算剛好在阿光身上也照樣算（例：鍵盤就在阿光旁邊，第二下常點到阿光）
+    const g = this.interpret(x, y), key = g && (g.toy || (g.zone && g.zone.dbl && g.zone));
     const b = cat.getBounds(); Phaser.Geom.Rectangle.Inflate(b, 12, 12);
-    if ((this.goal || s.cat.moving) && Phaser.Geom.Rectangle.Contains(b, x, y)) { this.stop(); s.showToast('停下來了'); return; }
-    this.goal = this.interpret(x, y);
+    if (!key && (!g || g.type === 'walk') && (this.goal || s.cat.moving) && Phaser.Geom.Rectangle.Contains(b, x, y)) { this.stop(); s.showToast('停下來了'); return; }
+    this.goal = g;
     // 點兩下：玩具（叼起來）、有 dbl 的物品（例：鍵盤→躺上去）。第一下先等一下，看會不會有第二下
-    const g = this.goal, key = g && (g.toy || (g.zone && g.zone.dbl && g.zone));
     if (key) {
-      const now = s.time.now, L = this.lastTap;
-      if (L && L.key === key && now - L.t < 380) { g.dbl = true; this.lastTap = null; }
-      else { g.wait = now + 300; this.lastTap = { key, t: now }; }
+      const now = performance.now(), L = this.lastTap;   // 用真實時間，不受畫面卡頓影響
+      if (L && L.key === key && now - L.t < 500) { g.dbl = true; this.lastTap = null; }
+      else { g.wait = now + 500; this.lastTap = { key, t: now }; }
     }
     this.path = null; this.stuckT = 0;
     if (s.portrait) s.cameras.main.startFollow(cat, true, 0.12, 0.12);   // 拖去看別的地方之後，點了就跟回阿光
@@ -132,7 +138,7 @@ class TapNav {
       const tl = g.toy.onBed ? 'bed' : 'floor';
       if (lv !== tl) return this.hopToward(tl);
       const it = s.props.itemFor(g.toy);
-      if (it) { if (g.wait && s.time.now < g.wait) return; this.stop(); s.perform({ ...it, dbl: g.dbl }); return; }
+      if (it) { if (g.wait && !g.dbl && performance.now() < g.wait) return; this.stop(); s.perform({ ...it, dbl: g.dbl }); return; }
       // 走到玩具「這一側」：從阿光看過去，停在玩具前面一點
       const c = cat.sprite, dx = g.toy.x - c.x, dy = g.toy.y - c.y, d = Math.hypot(dx, dy) || 1, r = g.toy.reach * 0.55;
       return this.walkTo(g.toy.x - dx / d * r, g.toy.y - dy / d * r, dt, 10);
@@ -141,7 +147,7 @@ class TapNav {
       const req = g.zone.requires || [];
       if (req.includes(lv)) {
         const it = s.jumpOptions().items.find(i => i.zone === g.zone);
-        if (it) { if (g.wait && s.time.now < g.wait) return; this.stop(); s.perform({ ...it, dbl: g.dbl }); return; }
+        if (it) { if (g.wait && !g.dbl && performance.now() < g.wait) return; this.stop(); s.perform({ ...it, dbl: g.dbl }); return; }
         const ap = (g.zone.approachFrom || {})[lv];
         // 同一個平台但走不過去（例：白天書桌被主人隔成左右兩半）→ 有 hop 的就直接跳過去
         if (ap && ap.hop && !this.path) {
