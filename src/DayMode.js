@@ -15,6 +15,9 @@
  * 使用：選關卡選「臥室・白天」後呼叫 ssmApplyDay()（在 Phaser 開始之前），BedroomScene 看到 this.day 就走這裡
  * ========================================================= */
 
+/** 白天的小貓檯燈（tools/build_day_lamp.py）：patch 蓋住原本的檯燈；檯燈底部中心在 (x, y) */
+const DAY_LAMP = { patch: { x: 530, y: 266 }, x: 592.5, y: 380, land: { x: 560, y: 600 } };
+
 const DAY_MISSION = {
   id: 'sun_nap', title: '偷偷曬太陽睡午覺', cardTitle: '🐾 午後的秘密任務', finalText: '在陽光下睡午覺',
   successText: '在陽光裡睡著了 ☀️', failText: '被主人發現了！任務失敗', failBar: '被主人發現了…',
@@ -29,6 +32,7 @@ const DAY_MISSION = {
   titles: { base: '午後曬太陽專家', quiet: '木頭人大師', pencup: '書桌搗蛋王', all: '白天破壞王' },
   bonus: [
     { id: 'pencup', text: '把主人的筆筒撥下去', points: 60 },
+    { id: 'lamp', text: '把小貓檯燈撥下去', points: 40 },
     { id: 'wand', text: '把玩具叼到床上玩', points: 40 },
     { id: 'keyboard', text: '踩主人的鍵盤', points: 30 },
     { id: 'kbnap', text: '躺在主人的鍵盤上', points: 50 },
@@ -101,6 +105,9 @@ function ssmApplyDay() {
   cfg.zones.push({ id: 'tissue', type: 'interact', label: '抽衛生紙（★加分，點一下抽一張）', point: { x: 1500, y: 505 }, radius: 60,
     requires: ['bed'], approachFrom: { bed: { x: 1409, y: 512, radius: 70 } } });
   cfg.lockedHints = [];
+  // 小貓檯燈：站在檯燈前面，點兩下撥下去
+  cfg.zones.push({ id: 'day_lamp', type: 'interact', bonus: 'lamp', label: '把小貓檯燈撥下去', point: { x: 592, y: 330 }, radius: 45,
+    requires: ['desk'], approachFrom: { desk: { x: 612, y: 394, radius: 36 } } });
   // 地板 → 書桌左邊（檯燈前面）：直接跳上去，不用繞書櫃
   cfg.zones.push({ id: 'desk_from_floor', type: 'jump', label: '跳上書桌（檯燈前面）', point: { x: 590, y: 380 }, radius: 70,
     requires: ['floor'], approach: { x: 540, y: 640, radius: 70 }, target: { x: 594, y: 396 }, level: 'desk' });
@@ -318,6 +325,8 @@ Object.assign(BedroomScene.prototype, {
     this.load.spritesheet('dayowner', D.images.owner, { frameWidth: O.w, frameHeight: O.h });
     this.load.image('day_cup_patch', D.images.cup_patch);
     this.load.image('day_pencup', D.images.pencup);
+    this.load.image('day_lamp', 'assets/bedroom_day/lamp_sprite.png');
+    this.load.image('day_lamp_patch', 'assets/bedroom_day/lamp_patch.png');
     this.load.image('day_fgmask', 'assets/bedroom_day/fg_mask.png');   // 書桌、椅子、主人的輪廓（tools 產生，房間座標 470,180 起）
     const TI = window.SUNLIGHT_TISSUE_INLINE;
     for (const k of DAY_TISSUE.frames) this.load.image(k, TI ? TI.images[k] : `assets/tissue/${k}.png`);
@@ -333,7 +342,7 @@ Object.assign(BedroomScene.prototype, {
     if (this.renderer.type === Phaser.WEBGL && this.textures.exists('day_fgmask'))
       this.dayFg = this.make.image({ x: 470, y: 180, key: 'day_fgmask', add: false }).setOrigin(0).createBitmapMask();
     // 筆筒：撥倒前畫在主人圖層裡；撥倒後蓋一塊「沒有筆筒」的補丁，筆筒變成會掉下去的物件
-    this.penCupDone = false;
+    this.penCupDone = false; this.lampDone = false; this.lampPatch = null;
     // 床上的陽光（背景沒有畫，程式畫一塊柔和的光）
     const bz = this.cfg.missions[0].sunZones.find(z => z.draw);
     if (bz) {
@@ -396,6 +405,31 @@ Object.assign(BedroomScene.prototype, {
         this.owner.lookNow();
         this.hud.float(x1, y1 - 60, '喀啦啦！', '#fffaf3', 34); window.SSMAudio && SSMAudio.sfx('fall');
         this.cameras.main.shake(200, 0.005);
+      } });
+  },
+
+  /* ---------- 小貓檯燈：撥下去掉到地上 ---------- */
+  knockLampDay() {
+    if (this.lampDone || !this.missionMgr.completeBonus('lamp')) return;
+    this.lampDone = true;
+    const L = DAY_LAMP;
+    this.lampPatch = this.add.image(L.patch.x, L.patch.y, 'day_lamp_patch').setOrigin(0).setDepth(this.owner.img.depth + 0.002);
+    const lamp = this.add.image(L.x, L.y, 'day_lamp').setOrigin(0.5, 1).setDepth(L.y);
+    this.cat.facingLeft = true;
+    // 書桌上原本被檯燈擋住的地方可以走了
+    const W = this.cfg.levels.desk.walk;
+    if (W.blockedPts) W.blockedPts = W.blockedPts.slice(1);   // 只改這一局的碰撞（重新開始會從設定重建）
+    if (this.tapNav) this.tapNav.invalidate();
+    const x0 = L.x, y0 = L.y, x1 = L.land.x, y1 = L.land.y;
+    this.tweens.addCounter({ from: 0, to: 1, duration: 620, ease: 'Linear',
+      onUpdate: tw => { const t = tw.getValue(); lamp.setPosition(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t * t - 30 * Math.sin(Math.PI * t)).setAngle(-95 * t).setDepth(lamp.y); },
+      onComplete: () => {
+        lamp.setAngle(-88).setDepth(y1).setTint(0xd9cfc4);    // 摔下來燈就熄了
+        this.add.ellipse(x1 - 48, y1 + 42, 120, 18, 0x5a3420, 0.28).setDepth(y1 - 1);   // 躺在地上的影子
+        this.alertSys.bump(this.alertParams.gain.pencup, 'lamp');
+        this.owner.lookNow();
+        this.hud.float(x1, y1 - 70, '匡啷！', '#fffaf3', 34); window.SSMAudio && SSMAudio.sfx('lamp');
+        this.cameras.main.shake(220, 0.006);
       } });
   },
 
@@ -530,6 +564,7 @@ Object.assign(BedroomScene.prototype, {
       objs.forEach(o => { if (o) behind ? o.setMask(this.dayFg) : o.clearMask(); });
     }
     if (this.owner.patch) this.owner.patch.setDepth(this.owner.img.depth + 0.001);
+    if (this.lampPatch) this.lampPatch.setDepth(this.owner.img.depth + 0.002);
     this.updateNap();
     this.updateWand();
     this.hud.update(dt, cat, false, this.levelLabel(this.level));

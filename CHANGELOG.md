@@ -16,6 +16,11 @@
 
 - （目前和公開頁相同）
 
+## v0.6.0 — 2026-12-03
+
+- 白天新增第 7 件搗蛋：**把小貓檯燈撥下去**。從地板跳上書桌（檯燈前面），點兩下檯燈，檯燈會掉到地上、燈熄掉，主人會回頭（GPT 畫的「沒有檯燈」房間 `references/owner_day/gpt_room_no_lamp.png`，`tools/build_day_lamp.py`）
+- 檯燈掉下去以後，書桌上原本被擋住的地方可以走
+
 ## v0.5.9 — 2026-12-03
 
 - 白天闔電腦：畫面上的筆電真的會闔上了（GPT 畫的闔上版 `references/owner_day/gpt_laptop_closed.png`，`tools/make_closed_frames.py` 套到主人每一格；回頭的格子保留臉和頭髮）；主人轉回去後會再打開

@@ -595,6 +595,7 @@ class BedroomScene extends Phaser.Scene {
       else if (act.zone && act.zone.id === 'kb_stomp' && this.day) { if (act.dbl) this.napKeyboard(); else this.stompKeyboard(); }
       else if (act.zone && act.zone.id === 'kb_nap' && this.day) this.napKeyboard();
       else if (act.zone && act.zone.id === 'laptop_close' && this.day) this.closeLaptopDay();
+      else if (act.zone && act.zone.id === 'day_lamp' && this.day) this.knockLampDay();
       else if (act.zone && act.zone.id === 'tissue' && this.day) this.pullTissue();
       else this.showToast('🐾 ' + act.label);
       return;
