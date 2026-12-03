@@ -94,9 +94,10 @@ class MissionHUD {
       const cx = x + 36, cy = ry + 13;
       if (s.done) { g.fillStyle(0x7fb48a, 1).fillCircle(cx, cy, 10); g.lineStyle(3, 0xffffff, 1).lineBetween(cx - 5, cy, cx - 1, cy + 4).lineBetween(cx - 1, cy + 4, cx + 6, cy - 4); }
       else g.lineStyle(2.5, isBonus ? 0xd8a24a : (active ? 0xc98a5e : 0xcdbfae), 1).strokeCircle(cx, cy, 9);
-      let label = (isBonus ? '★ ' : '') + s.text;
+      let label = (isBonus && !m.taskGoal ? '★ ' : '') + s.text;
+      if (s.id === 'nap' && m.taskGoal && !m.canNap) label += `（先搗蛋 ${m.tasksDone}/${m.taskGoal}）`;
       if (s.id === 'nap' && active && m.napT > 0) label += `　${(m.napT / 1000).toFixed(1)} / ${m.def.napSeconds} 秒`;
-      if (isBonus && s.points) label += `（+${s.points}）`;
+      if (isBonus && s.points && !m.taskGoal) label += `（+${s.points}）`;
       this.rows[i].setText(label).setPosition(x + 56, ry).setColor(s.done ? '#9a8a7e' : active ? '#3d2a22' : isBonus ? '#a07a3a' : '#6b5d52')
         .setFontStyle(active ? '700' : '500');
     });

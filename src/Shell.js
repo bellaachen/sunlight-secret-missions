@@ -10,7 +10,7 @@
  *   - 還沒有登入系統：白天、夜晚都可以直接玩；登入、購買按鈕只會提示「製作中」
  *   - 進度存在這支手機的瀏覽器（localStorage 'ssm_save_v1'）
  *   - 遊戲本身維持現在的點擊移動玩法，不換成 Prototype 的「按住前進」
- *   - 每關一個加分任務（夜晚推倒小貓檯燈、白天撥下筆筒）；其他房間互動還能玩，但不算星星
+ *   - 每關 6 件搗蛋任務，做滿 5 件才能去睡覺過關；星星只看整關最高警戒值（過關、90／80／70／60 以下）
  */
 const SSMShell = (() => {
   const CSS = `#ssm-shell{font-family:"Zen Maru Gothic","Noto Sans TC",system-ui,sans-serif;color:var(--ink)}
@@ -235,10 +235,12 @@ body.ssm-shell-open{overflow:hidden}
   };
   const LEVELS = {
     'bed-night': { name: '臥室・夜晚', time: 'night', main: '偷偷在主人腳邊睡覺', who: '主人在床上睡覺',
-      bonus: '跳上書桌推倒小貓檯燈', reward: 'straw',
+      bonus: '跳上書桌推倒小貓檯燈', reward: 'straw', nap: '在主人腳邊睡著',
+      tasks: ['推倒床頭的水杯', '闔上筆電', '推倒小貓檯燈', '把小魚撥出去', '把毛線球撥出去', '把逗貓棒撥出去'],
       tip: '主人翻身、偷看的時候先別動，等她睡熟再走。' },
     'bed-day':   { name: '臥室・白天', time: 'day', main: '偷偷曬太陽睡午覺', who: '主人在書桌前工作',
-      bonus: '把書桌上的筆筒推下去', reward: 'beanie',
+      bonus: '把書桌上的筆筒推下去', reward: 'beanie', nap: '在陽光下睡午覺',
+      tasks: ['把筆筒撥下去', '把玩具叼到床上', '把衛生紙全部抽出來', '踩主人的鍵盤', '躺在主人的鍵盤上', '把電腦闔起來'],
       tip: '主人轉頭看過來的時候先別動，等她回去工作再走。' },
   };
   const ROOMS = [
@@ -247,8 +249,8 @@ body.ssm-shell-open{overflow:hidden}
   ];
   const TOTAL = 8;
   const CONDS = [
-    { t: '完成主任務', ok: g => true },
-    { t: '完成加分任務', ok: g => g.bonus },
+    { t: '過關', ok: g => true },
+    { t: '最高警戒值 90 以下', ok: g => g.peak <= 90 },
     { t: '最高警戒值 80 以下', ok: g => g.peak <= 80 },
     { t: '最高警戒值 70 以下', ok: g => g.peak <= 70 },
     { t: '最高警戒值 60 以下', ok: g => g.peak <= 60 },
@@ -526,8 +528,10 @@ body.ssm-shell-open{overflow:hidden}
     const lv = LEVELS[key], r = HATS[lv.reward], got = S.owned[lv.reward];
     openSheet(`<p style="margin:0;font-size:13px" class="muted">${lv.name}・${lv.who}</p>
       <h2 style="margin-top:-6px">${lv.main}</h2>
-      <div class="box" style="display:flex;align-items:center;gap:10px"><span style="width:48px;flex:none">${r.svg}</span><span><b>加分任務</b>　${lv.bonus}<br><span class="muted" style="font-size:12px">${got ? '已經拿過「' + r.name + '」了' : '第一次完成就送「' + r.name + '」'}・推的時候警戒值 +10</span></span></div>
-      <p style="margin:2px 0 -6px;font-size:14px;font-weight:700">每做到一項就拿一顆星</p>${checklist(null)}
+      <div class="box" style="font-size:14px;padding:10px 14px"><b>搗蛋任務：${lv.tasks.length} 件裡做滿 5 件</b>，再去${lv.nap}就過關
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:2px 10px;margin-top:6px;font-size:13px;color:#6B5141;font-family:'Noto Sans TC',sans-serif">${lv.tasks.map(t => `<span>・${t}</span>`).join('')}</div></div>
+      <div class="box" style="display:flex;align-items:center;gap:10px;font-size:13px"><span style="width:40px;flex:none">${r.svg}</span><span>${got ? '已經拿過「' + r.name + '」了' : '第一次過關送「' + r.name + '」'}・搗蛋會發出聲音，警戒值會上升</span></div>
+      <p style="margin:2px 0 -6px;font-size:14px;font-weight:700">星星看整關最高的警戒值</p>${checklist(null)}
       <p class="muted" style="margin:-4px 0 0;font-size:12px;font-family:'Noto Sans TC',sans-serif">警戒值看整關最高的數字；到 100 就被發現，任務失敗。</p>
       <button class="big" id="brief-go" style="margin:0">開始任務</button>`, () => { if (mode === 'game') resumeGame(); });
     $('#brief-go', root).onclick = () => { closeSheet(true); onGo(); };
@@ -689,7 +693,7 @@ body.ssm-shell-open{overflow:hidden}
       const n = CONDS.filter(x => x.ok(G)).length;
       c.stars = c.stars || {}; c.stars[key] = Math.max(c.stars[key] || 0, n);
       let reward = '';
-      if (G.bonus && !S.owned[lv.reward]) {
+      if (!S.owned[lv.reward]) {   // 第一次過關送帽子
         const h = HATS[lv.reward];
         reward = `<div class="box" style="align-self:stretch;display:flex;align-items:center;gap:10px"><span style="width:48px;flex:none">${h.svg}</span><span><b>獲得新道具「${h.name}」</b><br>每隻貓都能戴，到設定裡的「裝扮」換上</span></div>`;
         S.owned[lv.reward] = true;

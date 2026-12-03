@@ -170,6 +170,7 @@ class Interactables {
     s.hud.float(t.x, t.y - t.h / 2 - 10, t.id === 'yarn' ? '咕嚕咕嚕～' : '咻～', '#fffaf3', 24);
     if (!t.moved) {
       t.moved = true;
+      if (s.missionMgr.completeBonus('toy_' + t.id)) s.hud.float(c.x, c.y - 120, '✓ 搗蛋成功', '#ffe6a8', 24);
       if (this.toys.every(x => x.moved) && s.missionMgr.completeBonus('toys')) s.hud.float(c.x, c.y - 120, '★ 玩具全部撥出去了', '#ffe6a8', 24);
     }
   }

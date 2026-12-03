@@ -247,7 +247,18 @@ class BedroomScene extends Phaser.Scene {
     // dev 版：在主人身邊停下來也會慢慢下降（公開版維持原本「不會下降」）
     if (window.SSM_DEV) P.decay.nearOwnerIdle = P.decay.onBedIdle;
     // dev 版（PRD v1.0）：夜晚的加分任務只有「推倒小貓檯燈」，推的時候警覺值 +10
-    if (window.SSM_DEV) { this.cfg.missions[0].mainBonus = 'lamp'; if (this.props) this.props.C.gain.lamp = 10; ssmStripMinorLabels(this.cfg, 'lamp'); }
+    // dev 版「五件搗蛋」：水杯、筆電、檯燈、三個玩具各算一件，做滿 5 件才能在主人腳邊睡著
+    if (window.SSM_DEV) {
+      const d = this.cfg.missions[0];
+      d.taskGoal = 5;
+      d.bonus = (d.bonus || []).filter(b => b.id !== 'toys');
+      const tn = { fish: '小魚', yarn: '毛線球', feather: '逗貓棒' };
+      if (this.props) {
+        this.props.C.gain.lamp = 10;
+        for (const t of this.props.toys) if (!d.bonus.some(b => b.id === 'toy_' + t.id)) d.bonus.push({ id: 'toy_' + t.id, text: `把${tn[t.id] || '玩具'}撥出去`, points: 0, _runtime: true });
+      }
+      ssmStripMinorLabels(this.cfg, null);
+    }
     this.ended = false; this.endReady = false;
     this.ownerArt = OWNER_ART[this.cfg.ownerArt] ? this.cfg.ownerArt : 'v1';
     this.owner = new OwnerSprite(this, P.lens.x, P.lens.y, { scale: 2, art: this.ownerArt, breath: true });
@@ -256,6 +267,7 @@ class BedroomScene extends Phaser.Scene {
     this.setupCup();
     this.alertSys = new AlertSystem(P, this.owner);
     this.missionMgr = new MissionManager(this.cfg.missions[0]);
+    this.missionMgr.on('needTasks', n => this.showToast(`還要再搗蛋 ${n} 件，才能安心睡覺`));
     this.hud = new MissionHUD(this, { mission: this.missionMgr, alert: this.alertSys, params: P, W: this.VW, H: this.VH, portrait: this.portrait });
 
     // 走動時的聲響：在阿光頭上冒一個小字，讓玩家知道是自己吵到主人

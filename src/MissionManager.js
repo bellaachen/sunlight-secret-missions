@@ -16,14 +16,24 @@ class MissionManager extends Phaser.Events.EventEmitter {
     this.def = def;
     this.steps = def.steps.map(s => ({ ...s, done: false }));
     // dev 版：每關只有一個加分任務（def.mainBonus），其他互動還能玩，但不算加分任務、任務卡不列出來
-    const main = window.SSM_DEV && def.mainBonus;
+    const main = window.SSM_DEV && !def.taskGoal && def.mainBonus;
     this.bonus = (def.bonus || []).map(b => ({ ...b, done: false, minor: !!(main && b.id !== main) }));
+    // dev 版「五件搗蛋」：每關 6 件以上的搗蛋任務（bonus），做滿 taskGoal 件才能去睡覺通關
+    this.taskGoal = (window.SSM_DEV && def.taskGoal) || 0;
     this.state = 'active';        // active | success | failed
     this.napT = 0;
     this.elapsed = 0;
   }
 
   get current() { return this.steps.find(s => !s.done) || null; }
+  get tasksDone() { return this.bonus.filter(b => b.done && !b.minor).length; }
+  get canNap() { return !this.taskGoal || this.tasksDone >= this.taskGoal; }
+  /** 還沒做滿就想睡：提醒一次（離開睡覺的位置再回來會再提醒） */
+  blockNap(here) {
+    if (here && !this._nagged) { this._nagged = true; this.emit('needTasks', this.taskGoal - this.tasksDone); }
+    if (!here) this._nagged = false;
+    if (this.napT > 0) { this.napT = 0; this.emit('napReset'); }
+  }
   isDone(id) { const s = this.steps.find(x => x.id === id) || this.bonus.find(x => x.id === id); return !!(s && s.done); }
 
   complete(id) {
@@ -56,7 +66,8 @@ class MissionManager extends Phaser.Events.EventEmitter {
     if (this.isDone('onBed') && inFeet) this.complete('reachFeet');
 
     const napping = this.isDone('reachFeet') && !this.isDone('nap');
-    if (napping) {
+    if (napping && !this.canNap) this.blockNap(inFeet);
+    else if (napping) {
       if (inFeet && !ctx.moving) {
         this.napT += dt;
         this.emit('napProgress', this.napT, this.def.napSeconds * 1000);
@@ -69,7 +80,7 @@ class MissionManager extends Phaser.Events.EventEmitter {
   }
 
   /** 阿光正在腳邊睡覺（給 AlertSystem 讓主人放鬆用） */
-  get napping() { return this.state === 'active' && this.isDone('reachFeet') && !this.isDone('nap') && this.napT > 0; }
+  get napping() { return this.state === 'active' && this.canNap && this.isDone('reachFeet') && !this.isDone('nap') && this.napT > 0; }
 
   fail(alert) { this.finish('failed', alert); }
 

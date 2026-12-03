@@ -20,7 +20,7 @@ const DAY_MISSION = {
   successText: '在陽光裡睡著了 ☀️', failText: '被主人發現了！任務失敗', failBar: '被主人發現了…',
   steps: [{ id: 'findSun', text: '找到一塊陽光' }, { id: 'nap', text: '在陽光裡安靜睡午覺' }],
   napSeconds: 8,
-  mainBonus: 'pencup',   // dev 版：每關一個加分任務（PRD：把書桌上的筆筒推下去）
+  taskGoal: 5,           // dev 版：6 件搗蛋做滿 5 件，才能曬太陽睡午覺通關
   sunZones: [
     { id: 'floor', level: 'floor', x: 700, y: 652, rx: 118, ry: 38, label: '☀ 窗前的陽光（主人背後）' },
     { id: 'bed', level: 'bed', x: 1215, y: 492, rx: 74, ry: 28, label: '☀ 床上的陽光', draw: true },
@@ -251,7 +251,8 @@ class DayMission extends MissionManager {
     this.elapsed += dt;
     const sun = !ctx.busy && this.sunAt(ctx.level, ctx.x, ctx.y);
     if (sun) this.complete('findSun');
-    if (this.isDone('findSun') && !this.isDone('nap')) {
+    if (this.isDone('findSun') && !this.isDone('nap') && !this.canNap) this.blockNap(!!sun);
+    else if (this.isDone('findSun') && !this.isDone('nap')) {
       if (sun && !ctx.moving) {
         this.napT += dt;
         this.emit('napProgress', this.napT, this.def.napSeconds * 1000);
@@ -259,7 +260,7 @@ class DayMission extends MissionManager {
       } else if (this.napT > 0) { this.napT = 0; this.emit('napReset'); }
     }
   }
-  get napping() { return this.state === 'active' && this.isDone('findSun') && !this.isDone('nap') && this.napT > 0; }
+  get napping() { return this.state === 'active' && this.canNap && this.isDone('findSun') && !this.isDone('nap') && this.napT > 0; }
   result(alert) {
     const R = this.def.rewards, T = this.def.titles, lines = [];
     let total = 0, title = null;
@@ -321,7 +322,7 @@ Object.assign(BedroomScene.prototype, {
 
   setupDayMission() {
     const D = window.SUNLIGHT_DAY_INLINE, P = this.alertParams = JSON.parse(JSON.stringify(DAY_ALERT));
-    if (window.SSM_DEV) { P.gain.pencup = P.prd.bonus; ssmStripMinorLabels(this.cfg, 'pencup'); }
+    if (window.SSM_DEV) { P.gain.pencup = P.prd.bonus; ssmStripMinorLabels(this.cfg, null); }
     this.ended = false; this.endReady = false;
     this.owner = new DeskOwner(this, D.meta.owner);
     // 筆筒：撥倒前畫在主人圖層裡；撥倒後蓋一塊「沒有筆筒」的補丁，筆筒變成會掉下去的物件
@@ -342,6 +343,7 @@ Object.assign(BedroomScene.prototype, {
     this.setupNap();
     this.alertSys = new DayAlert(P, this.owner);
     this.missionMgr = new DayMission(this.cfg.missions[0]);
+    this.missionMgr.on('needTasks', n => this.showToast(`還要再搗蛋 ${n} 件，才能安心睡覺`));
     this.hud = new DayHUD(this, { mission: this.missionMgr, alert: this.alertSys, params: { ...P, lens: { x: 0, y: 0, rCalm: 1, rAlert: 1 } }, W: this.VW, H: this.VH, portrait: this.portrait });
     this.hud.cardTitle.setText(this.cfg.missions[0].cardTitle);
 
