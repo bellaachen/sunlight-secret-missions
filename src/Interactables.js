@@ -38,7 +38,7 @@ class Interactables {
     if (this.deskOcc && this.deskOcc.silhouette) {
       const g = s.make.graphics({ add: false });
       g.fillStyle(0xffffff).fillPoints(this.deskOcc.silhouette.map(([x, y]) => ({ x, y })), true);
-      this.deskFront.setMask(g.createGeometryMask());
+      this.deskFront.setMask(this.deskMask = g.createGeometryMask());
     }
     // 燈熄了以後，檯燈附近的牆、窗簾變暗
     if (!s.textures.exists('ix_dim')) {

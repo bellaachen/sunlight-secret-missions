@@ -68,7 +68,8 @@ class BedroomScene extends Phaser.Scene {
 
   preload() {
     this.day = !!(window.SSM_LEVEL && window.SSM_LEVEL.time === 'day' && window.SUNLIGHT_DAY_INLINE && typeof DeskOwner !== 'undefined');
-    if (this.day) this.preloadDay();   // 白天：書桌前的主人、筆筒（src/DayMode.js）
+    if (this.day) this.preloadDay();
+    else this.load.image('night_fgmask', 'assets/bedroom/fg_mask_night.png');   // 夜晚：書桌、椅子的輪廓（房間座標 470,180 起），桌子底下的空隙不遮住阿光   // 白天：書桌前的主人、筆筒（src/DayMode.js）
     preloadSunLight(this);
     preloadOwner(this);
     if (typeof Interactables !== 'undefined') Interactables.preload(this);   // 房間互動（只有 dev.html 有載入）
@@ -101,6 +102,7 @@ class BedroomScene extends Phaser.Scene {
   }
 
   create() {
+    this.fgOn = undefined; this.nightFg = null;   // 遮擋輪廓（重新開始時重設）
     createSunLightAnimations(this);
     const IN = window.SUNLIGHT_BEDROOM_INLINE;
     const cfg = this.cfg = IN ? IN.config : this.cache.json.get('bedroomCfg');
@@ -822,6 +824,16 @@ class BedroomScene extends Phaser.Scene {
       hidden = hidden || behind;
     }
     this.sil.setVisible(hidden);
+    // 夜晚：在書桌、椅子後面時，遮擋圖只蓋住真的有家具的地方（白天在 DayMode 處理）
+    if (!this.day && this.renderer.type === Phaser.WEBGL && this.textures.exists('night_fgmask')) {
+      if (!this.nightFg) this.nightFg = this.make.image({ x: 470, y: 180, key: 'night_fgmask', add: false }).setOrigin(0).createBitmapMask();
+      const fgBehind = this.occluders.some(o => o.img.visible && (o.overlay === 'chair' || o.overlay === 'desk'));
+      if (fgBehind !== this.fgOn) {
+        this.fgOn = fgBehind;
+        const objs = [this.sil, this.props && this.props.deskFront].concat(this.occluders.filter(o => o.overlay === 'chair' || o.overlay === 'desk').map(o => o.img));
+        objs.forEach(o => { if (!o) return; if (fgBehind) o.setMask(this.nightFg); else if (o === this.props?.deskFront && this.props.deskMask) o.setMask(this.props.deskMask); else o.clearMask(); });
+      }
+    }
     if (hidden) this.sil.setFrame(s.frame.name).setPosition(s.x, s.y).setScale(s.scaleX).setFlipX(s.flipX);
 
     this.drawDebug(acts);
