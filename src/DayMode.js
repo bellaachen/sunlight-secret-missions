@@ -88,7 +88,7 @@ function ssmApplyDay() {
   L.walk.blocked = [
     [[574, 378], [619, 373], [622, 350], [565, 353]],                              // 檯燈
     [[724, 386], [741, 329], [704, 243], [784, 211], [845, 283], [858, 392]],      // 主人
-    [[870, 285], [962, 282], [962, 318], [870, 322]],                              // 書
+    [[870, 285], [962, 282], [962, 306], [870, 310]],                              // 書（只擋桌子後半，前面留走道；之前走道太窄常過不去）
   ];
   cfg.blockedFloorPolygons[1] = [[480, 525], [584, 516], [745, 595], [756, 525], [901, 491], [656, 529], [595, 585], [480, 562]];   // 書桌＋坐著主人的椅子
   cfg.levels.bed.jumpLabel = '跳到床上';
@@ -142,7 +142,13 @@ class DeskOwner extends Phaser.Events.EventEmitter {
     if (window.SSM_DEV) { const Q = DAY_ALERT.prd; return Q.safeMin + Math.random() * (Q.safeMax - Q.safeMin); }   // PRD：固定節奏
     return (4200 + Math.random() * 4200) * (1 - Math.min(0.55, v / 160));   // 警覺值越高越常回頭
   }
-  show(name) { this.img.setTexture(this.s.laptopClosed && this.s.textures.exists('dayowner_closed') ? 'dayowner_closed' : 'dayowner', this.idx[name]); if (this.patch) this.patch.setVisible(name.startsWith('type') || name === 'look_00'); }
+  show(name) {
+    this.cur = name;
+    this.img.setTexture(this.s.laptopClosed && this.s.textures.exists('dayowner_closed') ? 'dayowner_closed' : 'dayowner', this.idx[name]);
+    // 筆筒的補丁：每一格各一張（回頭時頭髮那邊不蓋），沒有的話舊做法：只在打字的格子蓋
+    if (this.patch && this.patch.perFrame) this.patch.setFrame(this.idx[name]).setVisible(true);
+    else if (this.patch) this.patch.setVisible(name.startsWith('type') || name === 'look_00');
+  }
   lookNow() { if (this.state === 'type' || this.state === 'pause') { this.state = 'turn'; this.t = 0; this.emit('turn'); } }
   notice() { this.state = 'notice'; this.t = 0; this.watching = true; }
 
@@ -330,6 +336,7 @@ Object.assign(BedroomScene.prototype, {
     if (this.textures.exists('dayowner')) return;
     this.load.spritesheet('dayowner', D.images.owner, { frameWidth: O.w, frameHeight: O.h });
     this.load.image('day_cup_patch', D.images.cup_patch);
+    if (D.images.cup_patches) this.load.spritesheet('day_cup_patches', D.images.cup_patches, { frameWidth: D.meta.cupPatch.w, frameHeight: D.meta.cupPatch.h });
     this.load.image('day_pencup', D.images.pencup);
     this.load.image('day_lamp', 'assets/bedroom_day/lamp_sprite.png');
     this.load.image('day_sunmask', 'assets/bedroom_day/sun_mask.png');   // tools/build_day_sunmask.py
@@ -403,7 +410,10 @@ Object.assign(BedroomScene.prototype, {
     this.penCupDone = true;
     const D = window.SUNLIGHT_DAY_INLINE.meta, c = D.pencup;
     this.cat.facingLeft = c.x < this.cat.sprite.x;
-    this.owner.patch = this.add.image(D.cupPatch.x, D.cupPatch.y, 'day_cup_patch').setOrigin(0).setDepth(this.owner.img.depth + 0.001);
+    if (this.textures.exists('day_cup_patches')) {
+      this.owner.patch = this.add.sprite(D.cupPatch.x, D.cupPatch.y, 'day_cup_patches', this.owner.idx[this.owner.cur] || 0).setOrigin(0).setDepth(this.owner.img.depth + 0.001);
+      this.owner.patch.perFrame = true;
+    } else this.owner.patch = this.add.image(D.cupPatch.x, D.cupPatch.y, 'day_cup_patch').setOrigin(0).setDepth(this.owner.img.depth + 0.001);
     const cup = this.add.image(c.x, c.y, 'day_pencup').setOrigin(0.5, 1).setDepth(c.y);
     const x0 = c.x, y0 = c.y, x1 = c.x + 30, y1 = 505;
     this.tweens.addCounter({ from: 0, to: 1, duration: 560, ease: 'Linear',

@@ -530,8 +530,7 @@ body.ssm-shell-open{overflow:hidden}
       <h2 style="margin-top:-6px">${lv.main}</h2>
       <div class="box" style="font-size:14px;padding:10px 14px"><b>搗蛋任務：${lv.tasks.length} 件裡做滿 5 件</b>，再去${lv.nap}就過關
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:2px 10px;margin-top:6px;font-size:13px;color:#6B5141;font-family:'Noto Sans TC',sans-serif">${lv.tasks.map(t => `<span>・${t}</span>`).join('')}</div><div style="margin-top:8px;font-size:12px;color:#8A6A55;font-family:'Noto Sans TC',sans-serif">點一下：走過去　·　點兩下：搗蛋、睡覺</div></div>
-      ${window.SSM_PUBLIC ? '' : `<div class="box" style="display:flex;align-items:center;gap:10px;font-size:13px"><span style="width:40px;flex:none">${r.svg}</span><span>${got ? '已經拿過「' + r.name + '」了' : '第一次過關送「' + r.name + '」'}・搗蛋會發出聲音，警戒值會上升</span></div>
-      <p style="margin:2px 0 -6px;font-size:14px;font-weight:700">星星看整關最高的警戒值</p>${checklist(null)}
+      ${window.SSM_PUBLIC ? '' : `<p style="margin:2px 0 -6px;font-size:14px;font-weight:700">星星看整關最高的警戒值</p>${checklist(null)}
       <p class="muted" style="margin:-4px 0 0;font-size:12px;font-family:'Noto Sans TC',sans-serif">警戒值看整關最高的數字；到 100 就被發現，任務失敗。</p>`}
       <button class="big" id="brief-go" style="margin:0">開始任務</button>`, () => { if (mode === 'game') resumeGame(); });
     $('#brief-go', root).onclick = () => { closeSheet(true); onGo(); };
@@ -692,12 +691,7 @@ body.ssm-shell-open{overflow:hidden}
     } else {
       const n = CONDS.filter(x => x.ok(G)).length;
       c.stars = c.stars || {}; c.stars[key] = Math.max(c.stars[key] || 0, n);
-      let reward = '';
-      if (!S.owned[lv.reward]) {   // 第一次過關送帽子
-        const h = HATS[lv.reward];
-        reward = `<div class="box" style="align-self:stretch;display:flex;align-items:center;gap:10px"><span style="width:48px;flex:none">${h.svg}</span><span><b>獲得新道具「${h.name}」</b><br>每隻貓都能戴，到設定裡的「裝扮」換上</span></div>`;
-        S.owned[lv.reward] = true;
-      }
+      const reward = '';   // 過關不送東西（Bella：獎勵全部移除）
       save();
       card.innerHTML = `<span class="ava" style="width:72px;height:72px;border:4px solid var(--glow)">${avaHTML(S.cat, c.hat)}</span>
         <h2>任務完成！</h2>

@@ -51,6 +51,19 @@ n_, lab, st, _ = cv2.connectedComponentsWithStats(cm, 8)
 keep = [i for i in range(1, n_) if st[i, 4] > 25 and 0.2 < (st[i, 0] + st[i, 2] / 2) / cm.shape[1] < 0.8]   # 偏左右兩邊的是頭髮、書
 cm = np.isin(lab, keep).astype(np.uint8) * 255
 cs, _ = cv2.findContours(cm, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE); cv2.drawContours(cm, cs, -1, 255, -1)   # 補洞
+# 每一格各一張補丁：筆筒那一格（CUP）一律蓋掉；外圍那一圈只在不是頭髮、皮膚的地方蓋（回頭時頭髮會跑進來）
+PW, PH = P[2] - P[0], P[3] - P[1]
+cup_patches = Image.new("RGBA", (PW * len(ORDER), PH), (0, 0, 0, 0))
+pa0 = np.asarray(patch)[..., 3].astype(np.float32)
+inner = np.zeros((PH, PW), np.uint8); inner[cy0 - P[1] - 1:cy1 - P[1] + 1, cx0 - P[0] - 1:cx1 - P[0] + 1] = 1
+for i, n in enumerate(ORDER):
+    fi = cv2.imread(FR + n + ".png")[P[1]:P[3], P[0]:P[2]]
+    hv = cv2.cvtColor(fi, cv2.COLOR_BGR2HSV).astype(int)
+    person = (hv[..., 0] >= 2) & (hv[..., 0] <= 24) & ((hv[..., 1] >= 110) | ((hv[..., 1] >= 40) & (hv[..., 2] >= 200)))
+    keep = (person & (inner == 0)).astype(np.uint8)
+    keep = cv2.dilate(keep, np.ones((3, 3), np.uint8)).astype(np.float32)
+    a_i = (pa0 * (1 - cv2.GaussianBlur(keep, (0, 0), 1.0))).astype(np.uint8)
+    pi = patch.copy(); pi.putalpha(Image.fromarray(a_i)); cup_patches.paste(pi, (i * PW, 0))
 cup = Image.fromarray(cv2.cvtColor(f0[cy0:cy1, cx0:cx1], cv2.COLOR_BGR2RGB)).convert("RGBA")
 cup.putalpha(Image.fromarray(cv2.GaussianBlur(cm, (0, 0), 0.8)))
 
@@ -74,11 +87,12 @@ for k in ("rug_no_toys", "toy_fish", "toy_yarn", "toy_feather"):      # 地毯�
     imgs["ix_" + k] = webp(Image.open(f"assets/interact_day/{k}.webp").convert("RGBA"))
 imgs["owner"] = webp(sheet, 88)
 imgs["cup_patch"] = webp(patch)
+imgs["cup_patches"] = webp(cup_patches)
 imgs["pencup"] = webp(cup)
 if have_closed: imgs["owner_closed"] = webp(closed, 88)   # 沒有闔上的格就不放（遊戲會用原本的）
 meta = {
     "owner": {"x": CROP_X + x0, "y": CROP_Y + y0, "w": W, "h": H, "columns": 4, "frames": ORDER},
-    "cupPatch": {"x": CROP_X + P[0], "y": CROP_Y + P[1]},
+    "cupPatch": {"x": CROP_X + P[0], "y": CROP_Y + P[1], "w": PW, "h": PH},
     "closedFrames": have_closed,
     "pencup": {"x": CROP_X + (cx0 + cx1) / 2, "y": CROP_Y + cy1, "w": cx1 - cx0, "h": cy1 - cy0},
 }
