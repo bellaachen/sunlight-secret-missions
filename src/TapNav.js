@@ -141,6 +141,14 @@ class TapNav {
         const it = s.jumpOptions().items.find(i => i.zone === g.zone);
         if (it) { if (g.wait && s.time.now < g.wait) return; this.stop(); s.perform({ ...it, dbl: g.dbl }); return; }
         const ap = (g.zone.approachFrom || {})[lv];
+        // 同一個平台但走不過去（例：白天書桌被主人隔成左右兩半）→ 有 hop 的就直接跳過去
+        if (ap && ap.hop && !this.path) {
+          const c = cat.sprite;
+          if (Math.hypot(ap.x - c.x, ap.y - c.y) > ap.radius && !this.findPath(c.x, c.y, ap.x, ap.y)) {
+            s.perform({ label: '跳過去', to: lv, target: { x: ap.x, y: ap.y }, kind: 'jump' });
+            return;
+          }
+        }
         if (ap) return this.walkTo(ap.x, ap.y, dt, ap.radius * 0.6);
         this.stop(); return;
       }

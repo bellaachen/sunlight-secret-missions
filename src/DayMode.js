@@ -89,10 +89,10 @@ function ssmApplyDay() {
   cfg.zones.push({ id: 'desk_from_bed', type: 'jump', label: '跳上書桌（主人旁邊！）', point: { x: 960, y: 330 }, radius: 40,
     requires: ['bed'], approachFrom: { bed: { x: 935, y: 505, radius: 60 } }, target: { x: 958, y: 324 }, level: 'desk' });
   cfg.zones.push({ id: 'pencup', type: 'interact', label: '撥倒主人的筆筒（★加分，超吵）', point: { x: 853, y: 330 }, radius: 40,
-    requires: ['desk'], approachFrom: { desk: { x: 895, y: 330, radius: 42 } } });
+    requires: ['desk'], approachFrom: { desk: { x: 895, y: 330, radius: 42, hop: true } } });
   // 鍵盤、筆電（主人圖層裡的筆電在 (645–745, 285–372)）：書桌左半邊只要站在檯燈和主人中間就碰得到
   //   點鍵盤（筆電下半）一下 → 踩鍵盤（可以一直踩）；點兩下 → 躺在鍵盤上；點螢幕（筆電上半）→ 把電腦闔起來
-  const kbReach = { desk: { x: 668, y: 372, radius: 46 } };
+  const kbReach = { desk: { x: 668, y: 372, radius: 46, hop: true } };   // hop：在書桌右半邊點鍵盤，會從主人身後跳過去
   cfg.zones.push({ id: 'kb_stomp', type: 'interact', bonus: 'keyboard', dbl: 'kb_nap', repeat: true, label: '踩主人的鍵盤（點兩下躺上去）', point: { x: 706, y: 352 }, radius: 34,
     requires: ['desk'], approachFrom: kbReach });
   cfg.zones.push({ id: 'laptop_close', type: 'interact', bonus: 'laptop', label: '把電腦闔起來', point: { x: 672, y: 300 }, radius: 30,

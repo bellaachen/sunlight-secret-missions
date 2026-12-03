@@ -655,7 +655,7 @@ class BedroomScene extends Phaser.Scene {
   onLanded(act) {
     const s = this.cat.sprite;
     if (act.to === 'bed') this.alertSys.bump(this.alertParams.gain.land, 'land');   // 跳上床的震動
-    window.SSMAudio && SSMAudio.sfx('land', act.kind === 'enter' ? 0.5 : 1);
+    if (act.to === 'floor') window.SSMAudio && SSMAudio.sfx('land');   // 只有跳回地板才有落地聲；跳上家具是安靜的
     const inCave = this.level === 'tower_1', inBed = this.level === 'pet_bed';
     if (inCave) s.setMask(this.caveMask); else s.clearMask();
     this.petRim.setVisible(inBed);
