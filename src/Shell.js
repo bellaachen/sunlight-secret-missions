@@ -85,7 +85,7 @@ const SSMShell = (() => {
 #ssm-shell .map{position:relative;margin-top:14px;width:390px;height:222px;flex:none}
 #ssm-shell .map img{position:absolute;inset:0;width:100%;height:100%;transition:opacity .45s}
 #ssm-shell .map svg.rooms{position:absolute;inset:0;width:100%;height:100%}
-#ssm-shell .map polygon{transition:fill .3s}
+#ssm-shell .map polygon{transition:fill .3s,stroke .3s;cursor:pointer;stroke-linejoin:round}
 #ssm-shell .tip{position:absolute;left:36px;top:-8px;padding:7px 12px;border-radius:12px;background:#FFE09A;color:#2E2538;font-size:13px;font-weight:700;box-shadow:0 4px 10px rgba(0,0,0,.3);animation:ssm-bob 1.6s ease-in-out infinite}
 @keyframes ssm-bob{50%{transform:translateY(-4px)}}
 #ssm-shell .dn{position:absolute;right:10px;bottom:-22px;display:flex;gap:2px;padding:4px;border-radius:999px;background:#fff;border:2px solid var(--line);box-shadow:0 4px 12px rgba(80,50,30,.2);transition:.4s}
@@ -341,9 +341,9 @@ body.ssm-shell-open{overflow:hidden}
     <img id="map-day" src="assets/ui/level_map_day.webp" alt="白天的公寓平面圖" style="opacity:0">
     <img id="map-night" src="assets/ui/level_map_night.webp" alt="夜晚的公寓平面圖">
     <svg class="rooms" viewBox="70 150 1396 795" preserveAspectRatio="none" aria-hidden="true">
-      <polygon data-r="bath" points="882,168 1240,168 1355,400 1355,490 910,490 910,465"/>
-      <polygon data-r="living" points="200,505 815,505 815,930 85,930 85,690"/>
-      <polygon data-r="kitchen" points="835,505 1332,505 1452,690 1452,930 840,930"/>
+      <polygon data-r="bath" stroke-width="12" points="882,168 1240,168 1355,400 1355,490 910,490 910,465"/>
+      <polygon data-r="living" stroke-width="12" points="200,505 815,505 815,930 85,930 85,690"/>
+      <polygon data-r="kitchen" stroke-width="12" points="835,505 1332,505 1452,690 1452,930 840,930"/>
       <polygon data-r="bed" points="300,168 868,168 880,465 825,490 182,490 182,405" stroke-width="12"/>
     </svg>
     <span class="tip" id="lv-tip"></span>
@@ -582,6 +582,13 @@ body.ssm-shell-open{overflow:hidden}
 
   /* ---------- 點擊 ---------- */
   function onClick(e) {
+    // 點地圖上的房間＝點下面的房間卡（一樣會亮黃框；還在製作中的就提示）
+    const poly = e.target.closest && e.target.closest('polygon[data-r]');
+    if (poly && root.contains(poly)) {
+      const r = ROOMS.find(x => x.id === poly.dataset.r); if (!r) return;
+      if (!r[S.time]) { buzz(30); return toast(`${r.name}還在製作中，敬請期待`); }
+      S.room = r.id; save(); return renderLevels();
+    }
     const t = e.target.closest('button, [data-act]'); if (!t || !root.contains(t)) return;
     if (t.matches('[data-back]')) return goBack();
     if (t.dataset.cat) { if (t.dataset.cat !== pickedCat) meow(t.dataset.cat); pickedCat = t.dataset.cat; return renderCats(); }
