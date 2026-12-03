@@ -243,9 +243,13 @@ body.ssm-shell-open{overflow:hidden}
       tasks: ['把筆筒撥下去', '把小貓檯燈撥下去', '把玩具叼到床上', '把衛生紙全部抽出來', '踩主人的鍵盤', '躺在主人的鍵盤上', '把電腦闔起來'],
       tip: '主人轉頭看過來的時候先別動，等她回去工作再走。' },
   };
+  LEVELS['bath-night'] = { name: '浴室・夜晚', time: 'night', room: 'bath', main: '在浴室踏墊上睡著', who: '主人睡前坐在馬桶上滑手機',
+    bonus: '', reward: 'straw', nap: '在浴室踏墊上睡著',
+    tasks: ['把捲筒衛生紙撥下來', '打開洗手台的水龍頭', '把牙刷撥進洗手台', '把小鴨子撈出來', '把浴巾扯下來', '用超大貓砂盆上廁所'],
+    tip: '主人笑出來、或水龍頭開著的時候，聲音會被蓋過去，那時候搗蛋最安全。' };
   const ROOMS = [
     { id: 'bed', name: '臥室', night: 'bed-night', day: 'bed-day' },
-    { id: 'bath', name: '浴室' }, { id: 'living', name: '客廳' }, { id: 'kitchen', name: '廚房' },
+    { id: 'bath', name: '浴室', night: 'bath-night' }, { id: 'living', name: '客廳' }, { id: 'kitchen', name: '廚房' },
   ];
   const TOTAL = 8;
   const CONDS = [
@@ -473,7 +477,8 @@ body.ssm-shell-open{overflow:hidden}
     $('#map-day', root).style.opacity = night ? 0 : 1; $('#map-night', root).style.opacity = night ? 1 : 0;
     const dim = night ? 'rgba(15,10,30,.55)' : 'rgba(60,40,25,.45)';
     $$('#s-levels polygon', root).forEach(p => {
-      p.setAttribute('fill', p.dataset.r === 'bed' ? 'rgba(255,236,190,.1)' : dim);
+      const open = (ROOMS.find(r => r.id === p.dataset.r) || {})[S.time];
+      p.setAttribute('fill', open ? 'rgba(255,236,190,.1)' : dim);
       p.setAttribute('stroke', p.dataset.r === S.room ? (night ? '#FFE09A' : '#FFC24D') : 'transparent');
     });
     $$('[data-time]', root).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.time === S.time)));
@@ -648,9 +653,9 @@ body.ssm-shell-open{overflow:hidden}
   let level = null;
   function startLevel(key) {
     const lv = LEVELS[key];
-    level = { key, room: 'bed', time: lv.time, scene: 'BedroomScene' };
+    level = { key, room: lv.room || 'bed', time: lv.time, scene: 'BedroomScene' };
     window.SSM_CAT = { id: S.cat, name: cur().name };
-    try { localStorage.setItem('ssm_level', JSON.stringify({ room: 'bed', time: lv.time })); } catch (e) {}
+    try { localStorage.setItem('ssm_level', JSON.stringify({ room: lv.room || 'bed', time: lv.time })); } catch (e) {}
     enterGame();
     if (resolveRun) { const r = resolveRun; resolveRun = null; r(level); }
   }

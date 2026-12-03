@@ -108,7 +108,7 @@ class TapNav {
     for (const z of cfg.zones.filter(z => z.type === 'interact')) {
       const cup = z.id === 'water' && cfg.cup;
       const p = cup ? { x: cfg.cup.stand.x, y: cfg.cup.stand.y - 20 } : z.point, r = cup ? 60 : (z.radius || 60);
-      const done = z.repeat ? false : s.props ? s.props.isDone(z) : !!(s.missionMgr.bonus.find(b => b.id === 'cup') || {}).done;
+      const done = z.repeat ? false : s.bath ? (z.id !== 'bath_litter' && z.id !== 'bath_faucet' && s.missionMgr.isDone(z.bonus)) : s.props ? s.props.isDone(z) : !!(s.missionMgr.bonus.find(b => b.id === 'cup') || {}).done;
       if (p && !done && Math.hypot(x - p.x, y - p.y) < r) return { type: 'item', zone: z, mx: cup ? cfg.cup.stand.x : p.x, my: cup ? cfg.cup.stand.y : p.y };
     }
     // 地上的玩具

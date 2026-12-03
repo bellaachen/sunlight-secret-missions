@@ -226,6 +226,7 @@ class DayAlert extends Phaser.Events.EventEmitter {
       if (act) {
         this.stillT = 0;
         rate = phase === 'look' ? (this.lookT < Q.grace || ctx.hidden ? 0 : Q.moveLook) : phase === 'warn' ? Q.moveWarn : Q.moveSafe;
+        if (ctx.masked && phase !== 'look') rate = 0;   // 浴室：主人在笑、水龍頭開著 → 腳步聲聽不到
         if (ctx.sneak && !ctx.busy) rate *= P.sneakFactor;
         if (phase === 'look' && rate > 0) this.everSeenMoving = true;
       } else {

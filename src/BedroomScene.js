@@ -67,7 +67,9 @@ class BedroomScene extends Phaser.Scene {
   constructor() { super('BedroomScene'); }
 
   preload() {
-    this.day = !!(window.SSM_LEVEL && window.SSM_LEVEL.time === 'day' && window.SUNLIGHT_DAY_INLINE && typeof DeskOwner !== 'undefined');
+    this.bath = !!(window.SSM_LEVEL && window.SSM_LEVEL.room === 'bath' && typeof BathOwner !== 'undefined');   // 浴室（src/BathMode.js）
+    this.day = !this.bath && !!(window.SSM_LEVEL && window.SSM_LEVEL.time === 'day' && window.SUNLIGHT_DAY_INLINE && typeof DeskOwner !== 'undefined');
+    if (this.bath) this.preloadBath();
     if (this.day) this.preloadDay();
     else this.load.image('night_fgmask', 'assets/bedroom/fg_mask_night.png');   // 夜晚：書桌、椅子的輪廓（房間座標 470,180 起），桌子底下的空隙不遮住阿光   // 白天：書桌前的主人、筆筒（src/DayMode.js）
     preloadSunLight(this);
@@ -241,6 +243,7 @@ class BedroomScene extends Phaser.Scene {
 
   /* ---------- 第一關：任務 + 警覺值（規則在 MissionManager／AlertSystem，畫面在 MissionHUD） ---------- */
   setupMission() {
+    if (this.bath) { this.setupBathMission(); return; }
     if (this.day) { this.setupDayMission(); return; }
     createOwnerAnimations(this);
     const d = OWNER_MISSION_DEFAULTS, c = this.cfg.ownerMission || {};
@@ -411,6 +414,7 @@ class BedroomScene extends Phaser.Scene {
   }
 
   updateMission(dt) {
+    if (this.bath) { this.updateBathMission(dt); return; }
     if (this.day) { this.updateDayMission(dt); return; }
     const cat = this.cat, s = cat.sprite, P = this.alertParams;
     const onBed = this.level === 'bed' && !this.busy;
@@ -496,12 +500,18 @@ class BedroomScene extends Phaser.Scene {
       }
       if (best) up.push({ label: best.z.label, zone: best.z, to: best.z.level, target: this.nearestLand(best.z.target), kind: best.z.type });
       if (this.props) items.push(...this.props.floorItems());   // 地上的玩具
+      // 從地板就碰得到的東西（浴室：衛生紙、浴巾）
+      for (const z of cfg.zones) {
+        const ap = z.type === 'interact' && (z.requires || []).includes('floor') && (z.approachFrom || {}).floor;
+        if (ap && Phaser.Math.Distance.Between(s.x, s.y, ap.x, ap.y) < ap.radius && !(this.missionMgr && this.missionMgr.isDone(z.bonus || z.id))) items.push({ label: z.label, zone: z, kind: 'interact' });
+      }
       return { up, down, items };
     }
     const L = cfg.levels[lv] || {};
     for (const z of cfg.zones.filter(z => (z.requires || []).includes(lv))) {
       if (!this.inReach((z.approachFrom || {})[lv])) continue;
-      if (z.type === 'interact' && !z.repeat && this.props && this.props.isDone(z)) continue;   // 已經做過的（筆電闔上了、檯燈倒了）
+      if (z.type === 'interact' && !z.repeat && this.props && this.props.isDone(z)) continue;
+      if (z.type === 'interact' && this.bath && z.id !== 'bath_litter' && z.id !== 'bath_faucet' && this.missionMgr.isDone(z.bonus)) continue;   // 已經做過的（筆電闔上了、檯燈倒了）
       if (z.type === 'interact' && this.day && (z.requires || []).includes('desk') && (this.kbNap || (this.laptopClosed && z.id !== 'laptop_close'))) continue;
       const target = (z.targetFrom || {})[lv] || z.target;
       if (z.type === 'interact') items.push({ label: z.label, zone: z, kind: 'interact' });
@@ -592,7 +602,7 @@ class BedroomScene extends Phaser.Scene {
     const m = this.missionMgr;
     if (!m.requestNap || !m.taskGoal || this.busy || this.ended) return;
     const s = this.cat.sprite, r = m.requestNap(this.level, s.x, s.y);
-    if (r === 'spot') this.showToast(this.day ? '這裡睡不著……找個暖暖的、舒服的地方' : '要在主人腳邊才睡得著');
+    if (r === 'spot') this.showToast(this.bath ? '要在踏墊上才睡得著' : this.day ? '這裡睡不著……找個暖暖的、舒服的地方' : '要在主人腳邊才睡得著');
   }
 
   lockedHint() {
@@ -606,6 +616,7 @@ class BedroomScene extends Phaser.Scene {
   perform(act) {
     if (act.kind === 'interact') {
       if (this.props && this.props.perform(act)) return;
+      if (this.bath && this.bathAct(act)) return;
       if (act.zone && act.zone.id === 'water') this.knockCup();
       else if (act.zone && act.zone.id === 'pencup' && this.day) this.knockPenCup();
       else if (act.zone && act.zone.id === 'kb_stomp' && this.day) { if (act.dbl) this.napKeyboard(); else this.stompKeyboard(); }
@@ -733,7 +744,7 @@ class BedroomScene extends Phaser.Scene {
     const v = this.alertSys.value, now = this.time.now;
     if (this.audioAlertV !== undefined && v > this.audioAlertV + 0.001) this.audioAlertT = now;
     this.audioAlertV = v;
-    A.loop('snore', !this.day && st === 'active' && (this.alertSys.stage === 'calm' || this.alertSys.stage === 'stir'));
+    A.loop('snore', !this.day && !this.bath && st === 'active' && (this.alertSys.stage === 'calm' || this.alertSys.stage === 'stir'));
     // 警戒值 85 以上、而且還在上升，才播警戒音效（太早響會很吵）
     A.loop('alert', st === 'active' && v >= 85 && now - (this.audioAlertT || -9999) < 800);
     if (st !== this.audioState) {
