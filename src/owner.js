@@ -109,7 +109,7 @@ function preloadOwner(scene, { raw = false, arts = Object.keys(OWNER_ART) } = {}
       for (const [prefix, file] of raw ? [[A.tex, ''], [A.tex + 'raw', 'raw_']] : [[A.tex, '']]) {
         const key = `${prefix}_${s}`;
         if (scene.textures.exists(key)) continue;
-        const url = IN ? IN.images[`owner_${file}${s}`] : `${A.dir}owner_${file}${s}.webp`;
+        const url = (IN && IN.images[`owner_${file}${s}`]) || `${A.dir}owner_${file}${s}.webp`;   // inline 沒有的（例如未對齊 raw 圖）才去讀圖檔
         if (url) scene.load.spritesheet(key, url, { frameWidth: A.frame.w, frameHeight: A.frame.h });
       }
     }

@@ -52,7 +52,8 @@ open(O4 + "owner_v4_inline.js", "w", encoding="utf-8").write(
 print("owner_v4", os.path.getsize(O4 + "owner_v4_inline.js") // 1024, "KB")
 
 O5 = "assets/owner_v5/"
-o5imgs = {f[:-5]: b64(O5 + f, "image/webp") for f in os.listdir(O5) if f.endswith(".webp")}
+# raw（未對齊）圖只給 dev 的主人動畫測試用，不放進 inline，測試頁需要時直接讀圖檔 → 檔案小一半
+o5imgs = {f[:-5]: b64(O5 + f, "image/webp") for f in os.listdir(O5) if f.endswith(".webp") and not f.startswith("owner_raw_")}
 open(O5 + "owner_v5_inline.js", "w", encoding="utf-8").write(
     "// 由 assets/owner_v5/ 的動畫與 owner_issues.json 產生，勿手動編輯\nwindow.SUNLIGHT_OWNER_V5_INLINE="
     + json.dumps({"images": o5imgs, "issues": json.load(open(O5 + "owner_issues.json"))}, ensure_ascii=False, separators=(",", ":")) + ";\n")
