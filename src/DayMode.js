@@ -29,9 +29,9 @@ const DAY_MISSION = {
   titles: { base: '午後曬太陽專家', quiet: '木頭人大師', pencup: '書桌搗蛋王', all: '白天破壞王' },
   bonus: [
     { id: 'pencup', text: '把主人的筆筒撥下去', points: 60 },
-    { id: 'wand', text: '把玩具叼到床上玩', points: 40 },
+    { id: 'wand', text: '把玩具叼到床上玩（點玩具兩下叼起來）', points: 40 },
     { id: 'keyboard', text: '踩主人的鍵盤', points: 30 },
-    { id: 'kbnap', text: '躺在主人的鍵盤上', points: 50 },
+    { id: 'kbnap', text: '躺在主人的鍵盤上（點鍵盤兩下）', points: 50 },
     { id: 'laptop', text: '把主人的電腦闔起來', points: 40 },
     { id: 'tissue', text: '把衛生紙全部抽出來', points: 40 },
   ],
