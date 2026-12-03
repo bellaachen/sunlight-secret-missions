@@ -29,9 +29,9 @@ const DAY_MISSION = {
   titles: { base: '午後曬太陽專家', quiet: '木頭人大師', pencup: '書桌搗蛋王', all: '白天破壞王' },
   bonus: [
     { id: 'pencup', text: '把主人的筆筒撥下去', points: 60 },
-    { id: 'wand', text: '把玩具叼到床上玩（點玩具兩下叼起來）', points: 40 },
+    { id: 'wand', text: '把玩具叼到床上玩', points: 40 },
     { id: 'keyboard', text: '踩主人的鍵盤', points: 30 },
-    { id: 'kbnap', text: '躺在主人的鍵盤上（點鍵盤兩下）', points: 50 },
+    { id: 'kbnap', text: '躺在主人的鍵盤上', points: 50 },
     { id: 'laptop', text: '把主人的電腦闔起來', points: 40 },
     { id: 'tissue', text: '把衛生紙全部抽出來', points: 40 },
   ],
@@ -93,14 +93,17 @@ function ssmApplyDay() {
   // 鍵盤、筆電（主人圖層裡的筆電在 (645–745, 285–372)）：書桌左半邊只要站在檯燈和主人中間就碰得到
   //   點鍵盤（筆電下半）一下 → 踩鍵盤（可以一直踩）；點兩下 → 躺在鍵盤上；點螢幕（筆電上半）→ 把電腦闔起來
   const kbReach = { desk: { x: 668, y: 372, radius: 46, hop: true } };   // hop：在書桌右半邊點鍵盤，會從主人身後跳過去
-  cfg.zones.push({ id: 'kb_stomp', type: 'interact', bonus: 'keyboard', dbl: 'kb_nap', repeat: true, label: '踩主人的鍵盤（點兩下躺上去）', point: { x: 706, y: 352 }, radius: 34,
+  cfg.zones.push({ id: 'kb_stomp', type: 'interact', bonus: 'keyboard', dbl: 'kb_nap', repeat: true, walkAct: true, label: '踩主人的鍵盤（點兩下躺上去）', point: { x: 706, y: 352 }, radius: 34,
     requires: ['desk'], approachFrom: kbReach });
   cfg.zones.push({ id: 'laptop_close', type: 'interact', bonus: 'laptop', label: '把電腦闔起來', point: { x: 672, y: 300 }, radius: 30,
     requires: ['desk'], approachFrom: kbReach });
   // 衛生紙：床頭櫃左半邊（夜晚放水杯的位置），從床上伸手抽
   cfg.zones.push({ id: 'tissue', type: 'interact', label: '抽衛生紙（★加分，點一下抽一張）', point: { x: 1500, y: 505 }, radius: 60,
     requires: ['bed'], approachFrom: { bed: { x: 1409, y: 512, radius: 70 } } });
-  cfg.lockedHints = [{ zone: 'desk', x: 750, y: 640, radius: 150, text: '書桌：從書櫃頂端或床上跳過去' }];
+  cfg.lockedHints = [];
+  // 地板 → 書桌左邊（檯燈前面）：直接跳上去，不用繞書櫃
+  cfg.zones.push({ id: 'desk_from_floor', type: 'jump', label: '跳上書桌（檯燈前面）', point: { x: 590, y: 380 }, radius: 70,
+    requires: ['floor'], approach: { x: 540, y: 640, radius: 70 }, target: { x: 594, y: 396 }, level: 'desk' });
   delete cfg.cup;
   cfg.missions = [JSON.parse(JSON.stringify(DAY_MISSION))];
   // 房間互動：白天書桌主人在用，只留地上的玩具（逗貓棒可以叼）

@@ -804,7 +804,7 @@ class BedroomScene extends Phaser.Scene {
     if (this.introT === undefined) this.introT = this.time.now;
     const tapIntro = this.time.now - this.introT < 7000;
     let barStr = this.touch || this.mouseNav
-      ? (tapIntro ? '點地板走・點東西搗蛋・點' + (typeof ssmCatName === 'function' ? ssmCatName() : '阿光') + '停下' : '')
+      ? (tapIntro ? '點一下走過去・點兩下搗蛋' : '')
       : parts.length ? parts.join('　　')
       : (locked ? '🔒 ' + locked : (this.play ? 'WASD／方向鍵 移動　·　Shift 潛行　·　Space 跳躍　·　E 互動　·　Tab 任務' : 'WASD／方向鍵 移動　·　Shift 潛行　·　Space 跳躍　·　E 互動　·　Tab 任務　·　B Debug　·　M 編輯'));
     if (this.level === 'bed' && parts.length && !this.touch && !this.mouseNav) barStr += this.sneakOn ? '　　🐾 潛行中' : '　　（按 Shift 開潛行，比較不會吵醒主人）';

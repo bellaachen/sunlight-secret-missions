@@ -240,7 +240,7 @@ body.ssm-shell-open{overflow:hidden}
       tip: '主人翻身、偷看的時候先別動，等她睡熟再走。' },
     'bed-day':   { name: '臥室・白天', time: 'day', main: '偷偷曬太陽睡午覺', who: '主人在書桌前工作',
       bonus: '把書桌上的筆筒推下去', reward: 'beanie', nap: '在陽光下睡午覺',
-      tasks: ['把筆筒撥下去', '把玩具叼到床上（點兩下）', '把衛生紙全部抽出來', '踩主人的鍵盤', '躺在鍵盤上（點兩下）', '把電腦闔起來'],
+      tasks: ['把筆筒撥下去', '把玩具叼到床上', '把衛生紙全部抽出來', '踩主人的鍵盤', '躺在主人的鍵盤上', '把電腦闔起來'],
       tip: '主人轉頭看過來的時候先別動，等她回去工作再走。' },
   };
   const ROOMS = [
@@ -529,7 +529,7 @@ body.ssm-shell-open{overflow:hidden}
     openSheet(`<p style="margin:0;font-size:13px" class="muted">${lv.name}・${lv.who}</p>
       <h2 style="margin-top:-6px">${lv.main}</h2>
       <div class="box" style="font-size:14px;padding:10px 14px"><b>搗蛋任務：${lv.tasks.length} 件裡做滿 5 件</b>，再去${lv.nap}就過關
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:2px 10px;margin-top:6px;font-size:13px;color:#6B5141;font-family:'Noto Sans TC',sans-serif">${lv.tasks.map(t => `<span>・${t}</span>`).join('')}</div></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:2px 10px;margin-top:6px;font-size:13px;color:#6B5141;font-family:'Noto Sans TC',sans-serif">${lv.tasks.map(t => `<span>・${t}</span>`).join('')}</div><div style="margin-top:8px;font-size:12px;color:#8A6A55;font-family:'Noto Sans TC',sans-serif">點一下：走過去　·　點兩下：搗蛋（撥倒、闔上、叼起來、躺上去）</div></div>
       ${window.SSM_PUBLIC ? '' : `<div class="box" style="display:flex;align-items:center;gap:10px;font-size:13px"><span style="width:40px;flex:none">${r.svg}</span><span>${got ? '已經拿過「' + r.name + '」了' : '第一次過關送「' + r.name + '」'}・搗蛋會發出聲音，警戒值會上升</span></div>
       <p style="margin:2px 0 -6px;font-size:14px;font-weight:700">星星看整關最高的警戒值</p>${checklist(null)}
       <p class="muted" style="margin:-4px 0 0;font-size:12px;font-family:'Noto Sans TC',sans-serif">警戒值看整關最高的數字；到 100 就被發現，任務失敗。</p>`}
