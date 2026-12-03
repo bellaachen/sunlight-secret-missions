@@ -119,6 +119,12 @@ class TapNav {
       const w = s.walkOf(lv);
       if (w && pointInPoly(w.pts, x, y)) return { type: 'walk', level: lv, x, y };
     }
+    // 很窄的平台（浴缸邊緣、洗手台檯面）：點在整個家具上都算，走到平台上最近的那一點
+    for (const [lv, L] of Object.entries(cfg.levels)) {
+      if (!L.tapArea || !pointInPoly(L.tapArea.map(([px, py]) => ({ x: px, y: py })), x, y)) continue;
+      const [[x0, y0], [x1, y1]] = L.tapLine, cx = Phaser.Math.Clamp(x, x0, x1);
+      return { type: 'walk', level: lv, x: cx, y: y0 + (y1 - y0) * (cx - x0) / (x1 - x0) };
+    }
     // 固定落點的平台（貓窩、貓爬架、椅子）：點在附近 → 跳上去
     let best = null;
     for (const z of cfg.zones) {
