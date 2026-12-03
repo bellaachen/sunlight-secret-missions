@@ -102,7 +102,7 @@ class BedroomScene extends Phaser.Scene {
   }
 
   create() {
-    this.fgOn = undefined; this.nightFg = null;   // 遮擋輪廓（重新開始時重設）
+    this.fgOn = undefined; this.nightFg = null; this.introT = undefined;   // 遮擋輪廓、開場提示（重新開始時重設）
     createSunLightAnimations(this);
     const IN = window.SUNLIGHT_BEDROOM_INLINE;
     const cfg = this.cfg = IN ? IN.config : this.cache.json.get('bedroomCfg');
@@ -185,9 +185,9 @@ class BedroomScene extends Phaser.Scene {
     this.statusBg = pill(22, 300);
     this.status = this.add.text(48, 34, '', { fontFamily: UI_FONT, fontSize: '24px', color: '#4a3328', fontStyle: '700' }).setDepth(9001);
     this.barBg = this.add.graphics().setDepth(9000);
-    this.barY = this.portrait ? this.VH - 150 : this.VH - 72;
+    this.barY = this.portrait ? this.VH - 70 : this.VH - 72;   // 直式：提示列和右下的小潛行鈕同一排
     this.bar = this.add.text(this.VW / 2, this.barY + 26, '', { fontFamily: UI_FONT, fontSize: '23px', color: '#fff8ee' }).setOrigin(0.5).setDepth(9001);
-    this.toast = this.add.text(this.VW / 2, this.portrait ? 300 : 92, '', {
+    this.toast = this.add.text(this.VW / 2, this.portrait ? 158 : 98, '', {   // 貼在警戒值條下面
       fontFamily: UI_FONT, fontSize: '24px', color: '#fff8ee', backgroundColor: '#5a3a2ecc', padding: { x: 18, y: 10 },
     }).setOrigin(0.5).setDepth(9002).setAlpha(0);
 
@@ -683,7 +683,7 @@ class BedroomScene extends Phaser.Scene {
   /* ---------- 直式手機版：兩個鏡頭 ---------- */
   setupPortrait() {
     const W = this.scale.width, H = this.scale.height, Z = this.UIZ;
-    const top = 160 * Z, bottom = 176 * Z;                 // 上面放任務膠囊＋警覺值，下面放提示列＋潛行鈕
+    const top = 160 * Z, bottom = 84 * Z;                 // 上面放任務膠囊＋警覺值，下面放提示列＋潛行鈕
     const cam = this.cameras.main;
     cam.setViewport(0, top, W, H - top - bottom).setBounds(0, 0, ROOM_W, ROOM_H).setZoom((H - top - bottom) / ROOM_H);
     cam.setBackgroundColor('#2a2238');
@@ -800,16 +800,23 @@ class BedroomScene extends Phaser.Scene {
     // 提示列：列出每個去處要按什麼（平台上才會有多個）
     const parts = opts.up.concat(opts.down).map(o => `${this.hintFor(opts, o)}  ${o.label}`);
     if (item) parts.push(`E  ${item.label}`);
-    let barStr = this.touch
-      ? (locked ? '🔒 ' + locked : this.portrait ? '點地板走過去・點家具跳上去・點' + (typeof ssmCatName === 'function' ? ssmCatName() : '阿光') + '停下' : '點地板＝走過去　·　點家具＝跳上去　·　點' + (typeof ssmCatName === 'function' ? ssmCatName() : '阿光') + '＝停下　·　點泡泡＝馬上跳')
+    // 點擊操作：提示列平常是空的，只有開場幾秒教操作、走到跳不上去的地方、在床上沒開潛行時才出現
+    if (this.introT === undefined) this.introT = this.time.now;
+    const tapIntro = this.time.now - this.introT < 7000;
+    let barStr = this.touch || this.mouseNav
+      ? (tapIntro ? '點地板走・點東西搗蛋・點' + (typeof ssmCatName === 'function' ? ssmCatName() : '阿光') + '停下' : '')
       : parts.length ? parts.join('　　')
       : (locked ? '🔒 ' + locked : (this.play ? 'WASD／方向鍵 移動　·　Shift 潛行　·　Space 跳躍　·　E 互動　·　Tab 任務' : 'WASD／方向鍵 移動　·　Shift 潛行　·　Space 跳躍　·　E 互動　·　Tab 任務　·　B Debug　·　M 編輯'));
-    if (this.level === 'bed' && parts.length && !this.touch) barStr += this.sneakOn ? '　　🐾 潛行中' : '　　（按 Shift 開潛行，比較不會吵醒主人）';
-    if (this.level === 'bed' && this.touch && !this.sneakOn) barStr = this.portrait ? '在床上記得開「潛行」，比較不會吵醒主人' : '在床上記得開右下的「潛行」，比較不會吵醒主人';
-    if (this.busy) barStr = '…';
+    if (this.level === 'bed' && parts.length && !this.touch && !this.mouseNav) barStr += this.sneakOn ? '　　🐾 潛行中' : '　　（按 Shift 開潛行，比較不會吵醒主人）';
+    if (this.level === 'bed' && (this.touch || this.mouseNav) && !this.sneakOn && !this.day) barStr = '床上記得開「潛行」';
+    if (this.busy && !(this.touch || this.mouseNav)) barStr = '…';
     this.bar.setText(barStr);
-    const bw = this.bar.width + 56;
-    this.barBg.clear().fillStyle(0x3b2620, 0.72).fillRoundedRect(this.VW / 2 - bw / 2, this.barY, bw, 52, 26);
+    // 直式：提示列放在左邊，右邊留給小潛行鈕；太長就縮小字
+    const avail = this.portrait ? this.VW - 160 : this.VW - 60, cx = this.portrait ? 12 + avail / 2 : this.VW / 2;
+    this.bar.setScale(Math.min(1, (avail - 40) / Math.max(1, this.bar.width))).setX(cx);
+    const bw = Math.min(avail, this.bar.width * this.bar.scaleX + 40);
+    this.barBg.clear();
+    if (barStr) this.barBg.fillStyle(0x3b2620, 0.72).fillRoundedRect(cx - bw / 2, this.barY, bw, 52, 26);
 
     // 前後遮擋：腳底在家具前緣「上方」= 在家具後面
     let hidden = false;

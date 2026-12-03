@@ -49,6 +49,8 @@ class MissionHUD {
     this.taskMode = !!this.m.taskGoal;
     if (this.taskMode) { this.cardG.setDepth(9100); [this.cardCount, this.cardName, ...this.rows].forEach(o => o.setDepth(9101)); }   // 打開時蓋在警覺值上面   // 五件搗蛋：任務卡收在上方膠囊裡，點膠囊才打開，不會自己跳出來擋路
     this.expandUntil = this.taskMode ? 0 : 4500;
+    this.flashT = -9e9;   // 完成一件搗蛋：膠囊閃一下、數字跳一下
+    if (this.taskMode) this.m.on('bonus', b => { if (!b || !b.minor) this.flashT = this.t; });
     this.tabKey = this.s.input.keyboard.addKey('TAB');
     if (!this.taskMode) {
       this.m.on('step', () => { this.expandUntil = Math.max(this.expandUntil, this.t + 3000); });
@@ -120,9 +122,13 @@ class MissionHUD {
       : can ? `最後：${finalText}` : `搗蛋 ${m.tasksDone}/${m.taskGoal}`;
     if (napping) st += `　${(m.napT / 1000).toFixed(1)}/${m.def.napSeconds} 秒`;
     const open = this.t < this.expandUntil || this.tabKey.isDown;
-    this.pillText.setText(`📍 ${location}　·　🐾 ${st}　${open ? '▴' : '▾'}`);
-    const pw = this.pillText.width + 44, pill = this.pillRect = new Phaser.Geom.Rectangle(x, 22, pw, 48);
-    this.pillG.clear().fillStyle(0xfffaf3, 0.94).fillRoundedRect(pill.x, pill.y, pill.width, pill.height, 24);
+    const ft = (this.t - this.flashT) / 1400, flash = ft >= 0 && ft < 1;
+    this.pillText.setText(`${flash ? '✓' : '🐾'} ${st}　${open ? '▴' : '▾'}`).setColor(flash ? '#2f6b3c' : '#4a3328');
+    const pop = flash ? 1 + 0.18 * Math.sin(Math.min(1, ft * 3) * Math.PI) : 1;
+    this.pillText.setScale(pop).setPosition(46 - (pop - 1) * 20, 35 - (pop - 1) * 14);
+    const pw = this.pillText.width * pop + 44, pill = this.pillRect = new Phaser.Geom.Rectangle(x, 22, pw, 48);
+    this.pillG.clear().fillStyle(flash ? 0xdff0d8 : 0xfffaf3, 0.96).fillRoundedRect(pill.x, pill.y, pill.width, pill.height, 24);
+    if (flash) this.pillG.lineStyle(3, 0x7fb48a, 1 - ft).strokeRoundedRect(pill.x - 3 * ft * 4, pill.y - 3 * ft * 4, pill.width + 24 * ft, pill.height + 24 * ft, 24 + 12 * ft);
 
     const y = 80, rowsY = y + 54, n = tasks.length + 1, h = rowsY - y + n * rowH + 12;
     this.cardRect = new Phaser.Geom.Rectangle(x, y, w, h);
@@ -160,7 +166,7 @@ class MissionHUD {
   /* ---------------- 警覺值 ---------------- */
   buildMeter() {
     this.meterG = this.s.add.graphics().setDepth(9000);
-    this.meterLabel = this.text(0, 0, '👁 主人警覺值', 22, '#4a3328', true);
+    this.meterLabel = this.text(0, 0, '👁 主人警戒值', 22, '#4a3328', true);
     this.meterPct = this.text(0, 0, '', 22, '#4a3328', true);
   }
 

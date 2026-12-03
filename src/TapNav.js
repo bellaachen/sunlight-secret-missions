@@ -36,10 +36,10 @@ class TapNav {
   /* ---------------- 畫面：潛行按鈕、目的地標記 ---------------- */
   buildUI() {
     const s = this.s, W = s.VW, H = s.VH;
-    this.btn = s.portrait ? { x: W / 2 - 120, y: H - 92, w: 240, h: 76 } : { x: W - 196, y: H - 132, w: 172, h: 92 };
+    this.btn = s.portrait ? { x: W - 140, y: H - 74, w: 124, h: 60 } : { x: W - 196, y: H - 132, w: 172, h: 92 };   // 直式：右下角小按鈕
     this.btnG = s.add.graphics().setDepth(9100);
     this.btnText = s.add.text(this.btn.x + this.btn.w / 2, this.btn.y + this.btn.h / 2, '', {
-      fontFamily: UI_FONT, fontSize: '30px', color: '#4a3328', fontStyle: '700', align: 'center',
+      fontFamily: UI_FONT, fontSize: s.portrait ? '24px' : '30px', color: '#4a3328', fontStyle: '700', align: 'center',
     }).setOrigin(0.5).setDepth(9101);
     this.mark = s.add.ellipse(0, 0, 54, 20).setStrokeStyle(4, 0xffffff, 0.95).setDepth(3999).setVisible(false);
     this.drawButton();

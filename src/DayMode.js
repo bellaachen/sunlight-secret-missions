@@ -100,7 +100,7 @@ function ssmApplyDay() {
   // 衛生紙：床頭櫃左半邊（夜晚放水杯的位置），從床上伸手抽
   cfg.zones.push({ id: 'tissue', type: 'interact', label: '抽衛生紙（★加分，點一下抽一張）', point: { x: 1500, y: 505 }, radius: 60,
     requires: ['bed'], approachFrom: { bed: { x: 1409, y: 512, radius: 70 } } });
-  cfg.lockedHints = [{ zone: 'desk', x: 750, y: 640, radius: 150, text: '主人坐在椅子上——書桌要從書櫃頂端，或從床上跳過去' }];
+  cfg.lockedHints = [{ zone: 'desk', x: 750, y: 640, radius: 150, text: '書桌：從書櫃頂端或床上跳過去' }];
   delete cfg.cup;
   cfg.missions = [JSON.parse(JSON.stringify(DAY_MISSION))];
   // 房間互動：白天書桌主人在用，只留地上的玩具（逗貓棒可以叼）
