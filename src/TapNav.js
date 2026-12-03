@@ -69,6 +69,13 @@ class TapNav {
     const b = cat.getBounds(); Phaser.Geom.Rectangle.Inflate(b, 12, 12);
     if ((this.goal || s.cat.moving) && Phaser.Geom.Rectangle.Contains(b, x, y)) { this.stop(); s.showToast('停下來了'); return; }
     this.goal = this.interpret(x, y);
+    // 點兩下：玩具（叼起來）、有 dbl 的物品（例：鍵盤→躺上去）。第一下先等一下，看會不會有第二下
+    const g = this.goal, key = g && (g.toy || (g.zone && g.zone.dbl && g.zone));
+    if (key) {
+      const now = s.time.now, L = this.lastTap;
+      if (L && L.key === key && now - L.t < 380) { g.dbl = true; this.lastTap = null; }
+      else { g.wait = now + 300; this.lastTap = { key, t: now }; }
+    }
     this.path = null; this.stuckT = 0;
     if (s.portrait) s.cameras.main.startFollow(cat, true, 0.12, 0.12);   // 拖去看別的地方之後，點了就跟回阿光
     if (this.goal) this.showMark(this.goal.mx ?? x, this.goal.my ?? y);
@@ -81,7 +88,7 @@ class TapNav {
     for (const z of cfg.zones.filter(z => z.type === 'interact')) {
       const cup = z.id === 'water' && cfg.cup;
       const p = cup ? { x: cfg.cup.stand.x, y: cfg.cup.stand.y - 20 } : z.point, r = cup ? 60 : (z.radius || 60);
-      const done = s.props ? s.props.isDone(z) : !!(s.missionMgr.bonus.find(b => b.id === 'cup') || {}).done;
+      const done = z.repeat ? false : s.props ? s.props.isDone(z) : !!(s.missionMgr.bonus.find(b => b.id === 'cup') || {}).done;
       if (p && !done && Math.hypot(x - p.x, y - p.y) < r) return { type: 'item', zone: z, mx: cup ? cfg.cup.stand.x : p.x, my: cup ? cfg.cup.stand.y : p.y };
     }
     // 地上的玩具
@@ -120,9 +127,10 @@ class TapNav {
     const g = this.goal, lv = s.level;
 
     if (g.type === 'toy') {
-      if (lv !== 'floor') return this.hopToward('floor');
+      const tl = g.toy.onBed ? 'bed' : 'floor';
+      if (lv !== tl) return this.hopToward(tl);
       const it = s.props.itemFor(g.toy);
-      if (it) { this.stop(); s.perform(it); return; }
+      if (it) { if (g.wait && s.time.now < g.wait) return; this.stop(); s.perform({ ...it, dbl: g.dbl }); return; }
       // 走到玩具「這一側」：從阿光看過去，停在玩具前面一點
       const c = cat.sprite, dx = g.toy.x - c.x, dy = g.toy.y - c.y, d = Math.hypot(dx, dy) || 1, r = g.toy.reach * 0.55;
       return this.walkTo(g.toy.x - dx / d * r, g.toy.y - dy / d * r, dt, 10);
@@ -131,7 +139,7 @@ class TapNav {
       const req = g.zone.requires || [];
       if (req.includes(lv)) {
         const it = s.jumpOptions().items.find(i => i.zone === g.zone);
-        if (it) { this.stop(); s.perform(it); return; }
+        if (it) { if (g.wait && s.time.now < g.wait) return; this.stop(); s.perform({ ...it, dbl: g.dbl }); return; }
         const ap = (g.zone.approachFrom || {})[lv];
         if (ap) return this.walkTo(ap.x, ap.y, dt, ap.radius * 0.6);
         this.stop(); return;

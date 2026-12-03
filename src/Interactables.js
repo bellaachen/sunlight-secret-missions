@@ -83,8 +83,9 @@ class Interactables {
   floorItems() {
     const c = this.s.cat.sprite;
     let best = null;
+    const lv = this.s.level === 'bed' ? 'bed' : 'floor';
     for (const t of this.toys) {
-      if (t.carried || t.parked) continue;
+      if (t.carried || t.parked || (t.onBed ? 'bed' : 'floor') !== lv) continue;
       const d = Math.hypot(t.x - c.x, t.y - c.y);
       if (d < t.reach && (!best || d < best.d)) best = { t, d };
     }
@@ -94,11 +95,12 @@ class Interactables {
 
   /** 點到的是哪個玩具 */
   toyAt(x, y) {
-    return this.toys.find(t => Math.abs(x - t.x) < t.w / 2 + 10 && Math.abs(y - t.y) < t.h / 2 + 16) || null;
+    return this.toys.find(t => !t.carried && Math.abs(x - t.x) < t.w / 2 + 10 && Math.abs(y - t.y) < t.h / 2 + 16) || null;
   }
 
   perform(act) {
-    if (act.toy && this.toysOnly && this.s.carryWand) { this.s.carryWand(act.toy); return true; }   // 白天：玩具叼起來帶到床上
+    // 點一下＝撥；白天點兩下＝叼起來帶到床上（床上的玩具只能撥）
+    if (act.toy && act.dbl && !act.toy.onBed && this.toysOnly && this.s.carryWand) { this.s.carryWand(act.toy); return true; }
     if (act.toy) { this.pushToy(act.toy); return true; }
     const id = act.zone && act.zone.id;
     if (id === 'laptop') { this.closeLaptop(); return true; }
@@ -160,7 +162,8 @@ class Interactables {
     let dx = t.x - c.x, dy = (t.y - c.y) * 1.3, d = Math.hypot(dx, dy);
     if (d < 8) { dx = s.cat.facingLeft ? -1 : 1; dy = 0; d = 1; }
     const a = Math.atan2(dy, dx) + Phaser.Math.FloatBetween(-0.25, 0.25), sp = t.speed * Phaser.Math.FloatBetween(0.9, 1.1);
-    t.vx = Math.cos(a) * sp; t.vy = Math.sin(a) * sp * 0.7;          // 地板有透視：往前後滑得比較短
+    const k = t.onBed ? 0.55 : 1;                                    // 床上軟軟的，撥不遠
+    t.vx = Math.cos(a) * sp * k; t.vy = Math.sin(a) * sp * 0.7 * k;  // 地板有透視：往前後滑得比較短
     t.dir = t.vx >= 0 ? 1 : -1;
     this.face(t.x);
     this.bump(this.C.gain.toy, 'toy', s.level !== 'bed');
@@ -173,6 +176,7 @@ class Interactables {
 
   blockedAt(t, x, y) {
     const s = this.s, wa = s.cfg.walkArea;
+    if (t.onBed) { const w = s.walkOf('bed'); return !w || !pointInPoly(w.pts, x, y); }   // 床上的玩具：不會滑出床
     if (x < wa.minX + t.w * 0.3 || x > wa.maxX - t.w * 0.3 || y > wa.maxY - 70) return true;   // 不要滑到畫面下緣的提示列後面
     const fy = y + t.h * 0.22;
     return [x - t.w * 0.3, x, x + t.w * 0.3].some(px => s.blockedPoint(px, fy));
@@ -203,14 +207,15 @@ class Interactables {
     for (const t of this.toys) {
       if (t.carried || t.parked) continue;
       t.spr.setPosition(t.x, t.y).setDepth(t.y + t.h * 0.22);
-      if (t.roll) t.spr.setAngle(t.ang);                  // 毛線球：整顆在畫面上滾
+      const bk = t.onBed ? 0.6 : 1;                         // 床在比較後面：玩具畫小一點
+      if (t.roll) t.spr.setAngle(t.ang).setScale(0.5 * bk, 0.5 * bk * (t.scaleY || 1));   // 毛線球：整顆在畫面上滾
       else {
         // 魚、逗貓棒是「躺在地上」轉：長軸在地板上轉一圈，畫面上看起來前後方向會變短（不會像站起來）
         const th = (t.ang - (t.angle || 0)) * Math.PI / 180, dx = Math.cos(th), dy = 0.38 * Math.sin(th), flip = dx < 0;
         const a = flip ? Math.atan2(-dy, -dx) : Math.atan2(dy, dx);
-        t.spr.setFlipX(flip).setAngle((t.angle || 0) + a * 180 / Math.PI).setScale(0.5 * Math.max(0.55, Math.hypot(dx, dy)), 0.5 * (t.scaleY || 1));
+        t.spr.setFlipX(flip).setAngle((t.angle || 0) + a * 180 / Math.PI).setScale(0.5 * bk * Math.max(0.55, Math.hypot(dx, dy)), 0.5 * bk * (t.scaleY || 1));
       }
-      t.shadow.setPosition(t.x, t.y + t.h * 0.28);
+      t.shadow.setPosition(t.x, t.y + t.h * 0.28 * bk).setScale(bk);
     }
   }
 }

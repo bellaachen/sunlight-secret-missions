@@ -90,13 +90,13 @@ function ssmApplyDay() {
     requires: ['bed'], approachFrom: { bed: { x: 935, y: 505, radius: 60 } }, target: { x: 958, y: 324 }, level: 'desk' });
   cfg.zones.push({ id: 'pencup', type: 'interact', label: '撥倒主人的筆筒（★加分，超吵）', point: { x: 853, y: 330 }, radius: 40,
     requires: ['desk'], approachFrom: { desk: { x: 895, y: 330, radius: 42 } } });
-  // 鍵盤、筆電（主人圖層裡的筆電在 (645–745, 285–372)）
-  cfg.zones.push({ id: 'kb_stomp', type: 'interact', bonus: 'keyboard', label: '踩主人的鍵盤（★加分）', point: { x: 695, y: 360 }, radius: 30,
-    requires: ['desk'], approachFrom: { desk: { x: 695, y: 376, radius: 32 } } });
-  cfg.zones.push({ id: 'kb_nap', type: 'interact', bonus: 'kbnap', label: '躺在鍵盤上（★加分）', point: { x: 695, y: 360 }, radius: 30,
-    requires: ['desk'], approachFrom: { desk: { x: 695, y: 376, radius: 32 } } });
-  cfg.zones.push({ id: 'laptop_close', type: 'interact', bonus: 'laptop', label: '把電腦闔起來（★加分）', point: { x: 680, y: 320 }, radius: 30,
-    requires: ['desk'], approachFrom: { desk: { x: 650, y: 366, radius: 26 } } });
+  // 鍵盤、筆電（主人圖層裡的筆電在 (645–745, 285–372)）：書桌左半邊只要站在檯燈和主人中間就碰得到
+  //   點鍵盤（筆電下半）一下 → 踩鍵盤（可以一直踩）；點兩下 → 躺在鍵盤上；點螢幕（筆電上半）→ 把電腦闔起來
+  const kbReach = { desk: { x: 668, y: 372, radius: 46 } };
+  cfg.zones.push({ id: 'kb_stomp', type: 'interact', bonus: 'keyboard', dbl: 'kb_nap', repeat: true, label: '踩主人的鍵盤（點兩下躺上去）', point: { x: 706, y: 352 }, radius: 34,
+    requires: ['desk'], approachFrom: kbReach });
+  cfg.zones.push({ id: 'laptop_close', type: 'interact', bonus: 'laptop', label: '把電腦闔起來', point: { x: 672, y: 300 }, radius: 30,
+    requires: ['desk'], approachFrom: kbReach });
   // 衛生紙：床頭櫃左半邊（夜晚放水杯的位置），從床上伸手抽
   cfg.zones.push({ id: 'tissue', type: 'interact', label: '抽衛生紙（★加分，點一下抽一張）', point: { x: 1500, y: 505 }, radius: 60,
     requires: ['bed'], approachFrom: { bed: { x: 1409, y: 512, radius: 70 } } });
@@ -110,7 +110,7 @@ function ssmApplyDay() {
     I.config = JSON.parse(JSON.stringify(I.config));
     I.config.zones = []; I.config.bonus = [];
     const names = { fish: '魚', yarn: '毛線球', feather: '逗貓棒' };
-    I.config.toys.forEach(t => { t.label = `叼起${names[t.id] || '玩具'}（★帶到床上）`; t.reach = Math.max(t.reach, 86); });
+    I.config.toys.forEach(t => { t.label = `撥${names[t.id] || '玩具'}（點兩下叼起來）`; t.reach = Math.max(t.reach, 86); });
   }
   return true;
 }
@@ -428,14 +428,15 @@ Object.assign(BedroomScene.prototype, {
     this.alertSys.bump(T.alertPerPull, 'tissue');
     if (fast && !this.ended) { this.showToast('主人：「什麼聲音……？」'); this.owner.lookNow(); }
     if (last) this.time.delayedCall(700, () => {
-      if (!this.ended && this.missionMgr.completeBonus('tissue')) this.hud.float(box.x, box.y - 110, '★ 衛生紙全部抽出來了', '#ffe6a8', 24);
+      if (!this.ended && this.missionMgr.completeBonus('tissue')) this.hud.float(box.x, box.y - 110, '衛生紙全部抽出來了', '#ffe6a8', 24);
     });
   },
 
   /* ---------- 鍵盤、電腦 ---------- */
   stompKeyboard() {
-    if (!this.missionMgr.completeBonus('keyboard')) return;
+    this.missionMgr.completeBonus('keyboard');      // 不算星星的互動：可以一直踩
     const cat = this.cat, s = cat.sprite, y0 = s.y;
+    cat.facingLeft = false;
     this.busy = true; cat.manual = true;
     const junk = ['ㄈㄈㄈㄈ', 'asdfgh', 'jjjjjj;', '；；；；', 'ㄅㄆㄇ', 'kkkkk'];
     this.tweens.addCounter({ from: 0, to: 3, duration: 900, ease: 'Linear',
@@ -444,12 +445,15 @@ Object.assign(BedroomScene.prototype, {
     for (let i = 0; i < 3; i++) this.time.delayedCall(i * 300 + 120, () => {
       this.hud.float(690 + Phaser.Math.Between(-26, 26), 300 - i * 8, Phaser.Utils.Array.GetRandom(junk), '#dff0ff', 22);
     });
-    this.alertSys.bump(14, 'keyboard');
-    this.time.delayedCall(700, () => { if (!this.ended) { this.showToast('主人：「欸？怎麼一直打出亂碼……」'); this.owner.lookNow(); } });
+    window.SSMAudio && SSMAudio.sfx('land', 0.5);
+    this.alertSys.bump(window.SSM_DEV ? 5 : 14, 'keyboard');
+    // 連續踩（3 秒內第二次）主人才會回頭
+    const now = this.time.now, again = now - (this.kbLast || -9e9) < 3000; this.kbLast = now;
+    this.time.delayedCall(700, () => { if (!this.ended) { this.showToast('主人：「欸？怎麼一直打出亂碼……」'); if (again || !window.SSM_DEV) this.owner.lookNow(); } });
   },
 
   napKeyboard() {
-    if (this.kbNap || this.missionMgr.isDone('kbnap')) return;
+    if (this.kbNap) return;
     const cat = this.cat;
     this.kbNap = true; cat.frozen = true;
     this.hud.float(cat.sprite.x, cat.sprite.y - 110, '💤 鍵盤好溫暖……', '#fffaf3', 22);
@@ -460,7 +464,8 @@ Object.assign(BedroomScene.prototype, {
       this.kbNap = false;
       if (this.ended) return;
       cat.frozen = false;
-      if (this.missionMgr.completeBonus('kbnap')) this.hud.float(cat.sprite.x, cat.sprite.y - 110, '★ 在鍵盤上睡了一下', '#ffe6a8', 24);
+      this.missionMgr.completeBonus('kbnap');
+      this.hud.float(cat.sprite.x, cat.sprite.y - 110, '在鍵盤上睡了一下', '#ffe6a8', 24);
     });
   },
 
@@ -490,12 +495,15 @@ Object.assign(BedroomScene.prototype, {
     t.spr.setPosition(t.x, t.y).setAngle(t.roll ? 0 : (left ? 160 : 20)).setFlipX(false).setScale(sc).setDepth(s.depth + 1).setVisible(s.visible);
     t.shadow.setVisible(false);
     if (!this.busy && this.level === 'bed') {
-      t.carried = false; this.wand = null; t.parked = true;
+      t.carried = false; this.wand = null;
+      // 放在床上：變成床上的玩具，之後在床上點一下就能撥著玩
       const px = s.x + (left ? -40 : 40), py = s.y + 4;
-      t.spr.setPosition(px, py - 6).setAngle(t.roll ? 0 : (left ? -8 : 8)).setScale(sc * 1.1).setDepth(py);
-      this.tweens.add({ targets: t.spr, y: py - 22, duration: 160, yoyo: true, repeat: 2, ease: 'Sine.Out' });   // 在床上撥著玩
+      t.x = px; t.y = py; t.onBed = true; t.vx = t.vy = 0; t.shadow.setVisible(true);
+      this.props.syncToys();
+      this.tweens.add({ targets: t.spr, y: t.spr.y - 16, duration: 160, yoyo: true, repeat: 2, ease: 'Sine.Out' });
       this.alertSys.bump(4, 'toy');
-      this.hud.float(s.x, s.y - 110, this.missionMgr.completeBonus('wand') ? '★ 在床上玩起來了！' : '又帶了一個上床', '#ffe6a8', 24);
+      this.missionMgr.completeBonus('wand');
+      this.hud.float(s.x, s.y - 110, '帶上床了！點它就能在床上玩', '#ffe6a8', 22);
     }
   },
 
