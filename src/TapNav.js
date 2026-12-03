@@ -146,6 +146,7 @@ class TapNav {
           const c = cat.sprite;
           if (Math.hypot(ap.x - c.x, ap.y - c.y) > ap.radius && !this.findPath(c.x, c.y, ap.x, ap.y)) {
             s.perform({ label: '跳過去', to: lv, target: { x: ap.x, y: ap.y }, kind: 'jump' });
+            s.alertSys.bump(ap.hopAlert || 10, 'hop');   // 從主人旁邊跳過去，會被感覺到
             return;
           }
         }
