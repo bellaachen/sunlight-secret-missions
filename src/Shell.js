@@ -199,10 +199,10 @@ const SSMShell = (() => {
 body.ssm-ingame #ssm-pause{display:grid}
 body.ssm-shell-open{overflow:hidden}
 #ssm-shell .ckb.on{background:#D9902F!important;color:#fff!important;border:0!important}
-#ssm-shell .ava .hat.im{left:58.4%;top:-47.5%;width:97.6%}
+#ssm-shell .ava .hat.im{left:60.8%;top:-46.2%;width:93.4%;transform:translateX(-50%) rotate(-7deg)}
 #ssm-shell .ava .hat.im img{width:100%;height:auto;border-radius:0;object-fit:contain;object-position:center;display:block}
 #ssm-shell .dstage .ava{width:140px;height:140px;margin-bottom:10px}
-#ssm-shell .dstage .ava .hat.im{left:57.2%;top:-40.6%;width:83.5%}
+#ssm-shell .dstage .ava .hat.im{left:59.3%;top:-39.6%;width:80%}
 #ssm-shell .item img{width:58px;height:46px;object-fit:contain}`;
 
   const $ = (s, r = document) => r.querySelector(s);
@@ -223,7 +223,7 @@ body.ssm-shell-open{overflow:hidden}
     straw: { name: '小草帽', how: '夜晚加分任務', svg: '<svg viewBox="0 0 48 36" aria-hidden="true"><ellipse cx="24" cy="27" rx="22" ry="6" fill="#E9C77B" stroke="#B88A3A" stroke-width="1.5"/><path d="M12 26c0-12 6-18 12-18s12 6 12 18z" fill="#F2D592" stroke="#B88A3A" stroke-width="1.5"/><path d="M12.5 22h23" stroke="#C2513A" stroke-width="3"/></svg>' },
     beanie:{ name: '毛線帽', how: '白天加分任務', svg: '<svg viewBox="0 0 48 36" aria-hidden="true"><circle cx="24" cy="6" r="4.5" fill="#F4E9DD" stroke="#9E7F6A" stroke-width="1.3"/><path d="M8 29c0-13 7-20 16-20s16 7 16 20z" fill="#8FB7A0" stroke="#55806A" stroke-width="1.5"/><rect x="6" y="26" width="36" height="8" rx="3" fill="#6E9A82" stroke="#55806A" stroke-width="1.5"/></svg>' },
     beret: { name: '貝雷帽', price: '[價格]', svg: '<svg viewBox="0 0 48 36" aria-hidden="true"><path d="M23 6l2-4" stroke="#3E4A66" stroke-width="2.5" stroke-linecap="round"/><ellipse cx="24" cy="20" rx="21" ry="11" fill="#5B6E8C" stroke="#3E4A66" stroke-width="1.5"/><path d="M8 26c5 4 27 4 32 0" fill="none" stroke="#3E4A66" stroke-width="2"/></svg>' },
-    // GPT 畫的帽子（assets/hats/，512×512 透明，帽緣寬 300、底邊 y=400、置中）
+    // GPT 畫的帽子（assets/hats/，512×512 透明，帽緣寬 300、底邊 y=400、置中）；貓頭像是歪著頭往右上看，戴的時候逆時針轉 7 度
     bunny: { name: '兔耳朵帽', price: '[價格]', img: 'assets/hats/hat_bunny.webp' },
     cow:   { name: '乳牛帽', price: '[價格]', img: 'assets/hats/hat_cow.webp' },
     lubu:  { name: '武將頭冠', price: '[價格]', img: 'assets/hats/hat_lubu.webp' },
