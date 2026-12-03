@@ -4,121 +4,88 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>阿光的秘密任務</title>
+<meta name="description" content="小貓阿光趁主人不注意，在家裡偷偷搗蛋，再找個舒服的地方睡覺。別被發現！">
 <link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="assets/icons/favicon.ico" sizes="any">
 <link rel="icon" href="assets/icons/favicon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
-<meta name="description" content="一隻叫阿光的貓，趁主人睡著時偷偷溜到她腳邊睡覺。別吵醒她！">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
 <style>
   :root {
     --bg: #f6f1ea; --card: #fffdf9; --ink: #3d332e; --muted: #8a7a6e;
-    --line: #e6dccf; --accent: #c98a5e; --chip: #f1e8dc;
+    --line: #e6dccf; --accent: #c98a5e; --accent-ink: #fff; --chip: #f1e8dc;
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
       --bg: #1f1d22; --card: #2a272d; --ink: #f0e8df; --muted: #b0a396;
-      --line: #3b363d; --accent: #d79b6f; --chip: #35303a;
+      --line: #3b363d; --accent: #d79b6f; --accent-ink: #1f1d22; --chip: #35303a;
     }
   }
   :root[data-theme="dark"] {
     --bg: #1f1d22; --card: #2a272d; --ink: #f0e8df; --muted: #b0a396;
-    --line: #3b363d; --accent: #d79b6f; --chip: #35303a;
+    --line: #3b363d; --accent: #d79b6f; --accent-ink: #1f1d22; --chip: #35303a;
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--ink);
          font-family: "Zen Maru Gothic", "Noto Sans TC", sans-serif; }
-  main { max-width: 1120px; margin: 0 auto; padding: 32px 16px 20px; }
-  header { margin-bottom: 18px; }
-  .eyebrow { font-size: 13px; letter-spacing: .12em; color: var(--accent); margin: 0 0 6px; }
-  h1 { font-size: 28px; margin: 0 0 6px; letter-spacing: .06em; }
-  p.lead { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.7; }
-  #game { width: 100%; aspect-ratio: 1672 / 941; border-radius: 16px; overflow: hidden;
+  main { max-width: 1120px; margin: 0 auto; padding: 28px 16px 20px; }
+  h1 { font-size: 22px; margin: 0 0 4px; letter-spacing: .04em; }
+  p.sub { margin: 0 0 18px; color: var(--muted); font-size: 14px; }
+  .bar { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; align-items: center; }
+  .bar button { font: inherit; font-size: 14px; padding: 8px 16px; border-radius: 999px;
+    border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; }
+  .bar button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .bar .spacer { flex: 1; }
+  #game { width: 100%; aspect-ratio: 1672 / 941; border-radius: 14px; overflow: hidden;
     border: 1px solid var(--line); background: #f4efe8; }
   #game canvas { display: block; }
-  .hint { margin: 10px 2px 0; font-size: 13px; color: var(--muted); }
-  .grid { margin-top: 18px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-  @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; font-size: 14px; line-height: 1.75; }
-  .card h2 { font-size: 15px; margin: 0 0 8px; }
-  ol, ul { margin: 0; padding-left: 20px; }
-  li + li { margin-top: 2px; }
+  .grid { margin-top: 16px; display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 12px; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; font-size: 13px; line-height: 1.65; }
+  .card h2 { font-size: 14px; margin: 0 0 8px; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 500; }
   kbd { font-family: inherit; background: var(--chip); border: 1px solid var(--line); border-radius: 6px; padding: 0 6px; font-size: 12px; }
-  .muted { color: var(--muted); }
-  /* 手機（觸控）：橫拿時只留遊戲畫面 */
+  ul { margin: 0; padding-left: 18px; color: var(--muted); }
+  footer { text-align: center; color: var(--muted); font-size: 12px; padding: 22px 0 8px; }
+  /* 手機（觸控）：橫拿時只留遊戲畫面；直拿時提示轉橫 */
   .fs-btn { display: none; }
-  @media (pointer: coarse) { .hint { display: none; } }
   @media (pointer: coarse) and (orientation: landscape) {
     main { padding: 0; max-width: none; }
-    header, .hint, .grid, footer { display: none; }
+    h1, p.sub, footer { display: none; }
     #game { width: auto; height: 100vh; height: 100dvh; max-width: 100vw; margin: 0 auto; border-radius: 0; border: 0; }
     .fs-btn { display: block; position: fixed; right: 10px; top: 10px; z-index: 10; font: inherit; font-size: 13px;
       padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--ink); opacity: .85; }
   }
   /* 直式手機版：整個畫面都是遊戲 */
   body.portrait main { padding: 0; max-width: none; }
-  body.portrait header, body.portrait .hint, body.portrait .grid, body.portrait footer { display: none; }
+  body.portrait h1, body.portrait p.sub, body.portrait footer { display: none; }
   body.portrait #game { width: 100vw; height: 100vh; height: 100dvh; aspect-ratio: auto; border-radius: 0; border: 0; background: #efe5d8; }
   body.portrait .fs-btn { display: none; }
   body.portrait { overscroll-behavior: none; touch-action: none; }
-  footer { text-align: center; color: var(--muted); font-size: 12px; padding: 26px 0 8px; }
 </style>
 </head>
 <body>
 <button class="fs-btn" id="fs">全螢幕</button>
 <main>
-  <header>
-    <p class="eyebrow">第一關</p>
-    <h1>阿光的秘密任務</h1>
-    <p class="lead">深夜，主人睡得正熟。小貓阿光想偷偷溜到她腳邊，窩著一起睡——但千萬別把她吵醒。</p>
-  </header>
-
+  <h1>阿光的秘密任務</h1>
+  <p class="sub">小貓阿光趁主人不注意，在家裡偷偷搗蛋：做滿 5 件壞事，再找個舒服的地方睡覺。別被發現！</p>
   <div id="game"></div>
-  <p class="hint">先點一下畫面，再用鍵盤操作。</p>
-
-  <div class="grid">
-    <section class="card">
-      <h2>任務：偷偷在主人腳邊睡覺</h2>
-      <ol>
-        <li>跳上主人的床</li>
-        <li>悄悄走到她的腳邊</li>
-        <li>在腳邊安靜待 5 秒，睡著就成功</li>
-      </ol>
-      <p class="muted" style="margin:8px 0 0">★ 加分：推倒床頭的杯子、闔上書桌的筆電、推倒貓咪檯燈、把地上的玩具都撥出去（都會吵到主人）。全部做完有特別稱號！</p>
-    </section>
-    <section class="card">
-      <h2>操作</h2>
-      <ul>
-        <li><kbd>WASD</kbd>／方向鍵：走路</li>
-        <li><kbd>Shift</kbd>：按一下開／關潛行，走得慢但比較安靜</li>
-        <li><kbd>Space</kbd>：跳上家具；平台上按方向鍵＋<kbd>Space</kbd> 往那邊跳</li>
-        <li><kbd>E</kbd>：搗蛋（推倒水杯、闔上筆電、推倒檯燈、把地上的玩具撥出去）</li>
-        <li><kbd>Tab</kbd>：打開任務卡</li>
-        <li>手機：點哪走哪——點地板走過去、點家具自動跳上去、點水杯等東西去搗蛋、點阿光停下；右下「潛行」鈕切換潛行</li>
-      </ul>
-    </section>
-    <section class="card">
-      <h2>小心主人的預兆</h2>
-      <ul>
-        <li>Zzz 停了：主人開始有感覺</li>
-        <li>翻來覆去：再吵一點就危險了</li>
-        <li>瞇眼偷看：這時候千萬別動</li>
-        <li>醒來：任務失敗，按 <kbd>Space</kbd> 重來</li>
-      </ul>
-    </section>
-  </div>
   <footer>Bella Chen</footer>
 </main>
 
-<script>window.SUNLIGHT_MODE = 'play'; window.SUNLIGHT_DROP_ARTS = ['v1', 'v2', 'v3', 'v4'];
-  window.SUNLIGHT_TOUCH = 'auto';   // 手機自動切到「點哪走哪」
-  window.SUNLIGHT_MOUSE = false;    // 電腦版維持鍵盤操作</script>
+<script>window.SSM_DEV = true;      // 遊戲規則用新版（五件搗蛋、PRD 警戒值）；名字沿用 dev，之後再改
+window.SSM_PUBLIC = true;           // 公開版：外層畫面拿掉開發用的說明
+window.SUNLIGHT_MODE = 'play';      // 沒有 Debug／編輯模式
+window.SUNLIGHT_DROP_ARTS = ['v1', 'v2', 'v3', 'v4'];
+window.SUNLIGHT_TOUCH = 'auto';</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/3.80.1/phaser.min.js"></script>
 <!--INLINE_ASSETS-->
 <script src="assets/sunlight_inline.js"></script>
 <script src="assets/bedroom/bedroom_inline.js"></script>
-<script src="assets/owner_v6/owner_v6_inline.js"></script>   <!-- 夜晚床上的主人 v6：羽絨被、照近景頭像重畫 -->
+<script src="assets/owner_v6/owner_v6_inline.js"></script>   <!-- 夜晚床上的主人 v6（tools/build_owner_v6.py）；拿掉這行就回到舊的主人 -->
 <script src="assets/owner_v5/owner_v5_inline.js"></script>
 <script src="assets/interact/interact_inline.js"></script>
 <!--/INLINE_ASSETS-->
@@ -131,21 +98,26 @@
 <script src="src/TapNav.js"></script>
 <script src="src/Interactables.js"></script>
 <script src="src/BedroomScene.js"></script>
-<script src="src/CatSelect.js"></script>
-<script src="src/LevelSelect.js"></script>
+<script src="assets/bedroom_day/day_inline.js"></script>
+<script src="assets/tissue/tissue_inline.js"></script>
+<script src="src/DayMode.js"></script>
+<script src="src/Audio.js"></script>
+<script src="src/Shell.js"></script>
 <script>
   (async () => {
     try { await document.fonts.load('16px "Zen Maru Gothic"'); } catch (e) {}
-    // 選貓＋取名（第一次玩）→ 選關卡（每次）
-    if (typeof CatSelect !== 'undefined') await CatSelect.run();
-    if (typeof LevelSelect !== 'undefined') { window.SSM_LEVEL = await LevelSelect.run(); LevelSelect.addBackButton(); }
-    // 手機直拿：畫布改成直的，寬 941、高照螢幕比例（跟開發版同一套）
+    // 外層畫面（src/Shell.js，照 PRD v1.0）：開場 → 選貓 → 取名 → 選關 → 任務說明，按「開始任務」才進遊戲
+    // 回到選關會帶 ?to=levels 重新整理；還沒有登入，白天、夜晚都能玩
+    if (window.SSMAudio) SSMAudio.bgm('title');
+    window.SSM_LEVEL = await SSMShell.run();
+    if (window.SSM_LEVEL && window.SSM_LEVEL.time === 'day' && typeof ssmApplyDay === 'function') ssmApplyDay();   // 臥室・白天
+    // 手機直拿（或電腦加 ?portrait=1）：畫布改成直的，寬 941、高照螢幕比例
     const qs = new URLSearchParams(location.search);
     const coarse = window.matchMedia && matchMedia('(pointer: coarse)').matches;
     const portrait = (coarse && qs.get('touch') !== '0' && innerHeight > innerWidth) || qs.get('portrait') === '1';
     if (portrait) { document.body.classList.add('portrait'); if (qs.get('portrait') === '1' && !qs.get('touch')) window.SUNLIGHT_TOUCH = true; }
     const GW = portrait ? 941 : 1672, GH = portrait ? Math.round(941 * Math.min(2.4, Math.max(1.5, innerHeight / innerWidth))) : 941;
-    // 手機轉向時重新整理，換成另一種版面
+    // 轉向的時候重新整理，換成另一種版面
     let wasPortrait = innerHeight > innerWidth;
     addEventListener('resize', () => { const now = innerHeight > innerWidth; if (coarse && now !== wasPortrait) location.reload(); wasPortrait = now; });
     const game = new Phaser.Game({

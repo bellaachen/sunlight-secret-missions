@@ -477,7 +477,7 @@ body.ssm-shell-open{overflow:hidden}
       p.setAttribute('stroke', p.dataset.r === S.room ? (night ? '#FFE09A' : '#FFC24D') : 'transparent');
     });
     $$('[data-time]', root).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.time === S.time)));
-    $('#dn-note', root).textContent = '開發版：白天、夜晚都可以玩（正式版要先過夜晚）';
+    $('#dn-note', root).textContent = window.SSM_PUBLIC ? '' : '開發版：白天、夜晚都可以玩（正式版要先過夜晚）';
     const tip = $('#lv-tip', root), first = clearedOf(c) === 0;
     tip.style.display = first ? '' : 'none';
     tip.textContent = `${c.name}的第一關從臥室開始！`;
@@ -530,15 +530,15 @@ body.ssm-shell-open{overflow:hidden}
       <h2 style="margin-top:-6px">${lv.main}</h2>
       <div class="box" style="font-size:14px;padding:10px 14px"><b>搗蛋任務：${lv.tasks.length} 件裡做滿 5 件</b>，再去${lv.nap}就過關
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:2px 10px;margin-top:6px;font-size:13px;color:#6B5141;font-family:'Noto Sans TC',sans-serif">${lv.tasks.map(t => `<span>・${t}</span>`).join('')}</div></div>
-      <div class="box" style="display:flex;align-items:center;gap:10px;font-size:13px"><span style="width:40px;flex:none">${r.svg}</span><span>${got ? '已經拿過「' + r.name + '」了' : '第一次過關送「' + r.name + '」'}・搗蛋會發出聲音，警戒值會上升</span></div>
+      ${window.SSM_PUBLIC ? '' : `<div class="box" style="display:flex;align-items:center;gap:10px;font-size:13px"><span style="width:40px;flex:none">${r.svg}</span><span>${got ? '已經拿過「' + r.name + '」了' : '第一次過關送「' + r.name + '」'}・搗蛋會發出聲音，警戒值會上升</span></div>
       <p style="margin:2px 0 -6px;font-size:14px;font-weight:700">星星看整關最高的警戒值</p>${checklist(null)}
-      <p class="muted" style="margin:-4px 0 0;font-size:12px;font-family:'Noto Sans TC',sans-serif">警戒值看整關最高的數字；到 100 就被發現，任務失敗。</p>
+      <p class="muted" style="margin:-4px 0 0;font-size:12px;font-family:'Noto Sans TC',sans-serif">警戒值看整關最高的數字；到 100 就被發現，任務失敗。</p>`}
       <button class="big" id="brief-go" style="margin:0">開始任務</button>`, () => { if (mode === 'game') resumeGame(); });
     $('#brief-go', root).onclick = () => { closeSheet(true); onGo(); };
   }
   function loginSheet() {
     openSheet(`<h2>登入</h2>
-      <p class="box" style="margin:0">登入系統還在製作中。正式版會用 Apple／Google 登入，把星星和裝扮存在雲端。<br>開發版的進度先存在這支手機的瀏覽器裡。</p>
+      <p class="box" style="margin:0">登入系統還在製作中。正式版會用 Apple／Google 登入，把星星和裝扮存在雲端。<br>目前的進度先存在這支手機的瀏覽器裡。</p>
       <button class="big" id="lg-ok" style="margin:0">知道了</button>`);
     $('#lg-ok', root).onclick = () => closeSheet(true);
   }
@@ -558,7 +558,7 @@ body.ssm-shell-open{overflow:hidden}
   }
   function deleteSheet() {
     openSheet(`<h2>確定要刪除資料嗎？</h2>
-      <p style="margin:0;font-size:14px;line-height:1.7;color:#6B5141;font-family:'Noto Sans TC',sans-serif">開發版還沒有帳號，這裡會清掉這支手機上的進度，而且不能復原：<br>・所有貓咪的名字和星星<br>・拿到的道具和裝扮</p>
+      <p style="margin:0;font-size:14px;line-height:1.7;color:#6B5141;font-family:'Noto Sans TC',sans-serif">目前還沒有帳號，這裡會清掉這支手機上的進度，而且不能復原：<br>・所有貓咪的名字和星星<br>・拿到的道具和裝扮</p>
       <div class="field" style="margin:0"><label for="del-in">輸入「刪除」確認</label><div class="in"><input id="del-in" placeholder="刪除" style="border-color:var(--line)"></div></div>
       <button class="big" id="del-ok" style="margin:0;background:#A2462E;color:#fff" disabled>刪除</button>
       <button class="big ghost" id="del-no" style="margin:0">取消</button>`);
