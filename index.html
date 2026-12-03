@@ -66,8 +66,10 @@
   body.portrait .fs-btn { display: none; }
   body.portrait { overscroll-behavior: none; touch-action: none; }
 </style>
+<link rel="preload" as="image" href="assets/ui/loading/boot_cats.webp">
 </head>
 <body>
+<script src="src/Loading.js?v=0.7.3"></script>   <!-- 讀取畫面：要在所有大檔案之前，玩家才會馬上看到 -->
 <button class="fs-btn" id="fs">全螢幕</button>
 <main>
   <h1>阿光的秘密任務</h1>
@@ -83,34 +85,37 @@ window.SUNLIGHT_DROP_ARTS = ['v1', 'v2', 'v3', 'v4'];
 window.SUNLIGHT_TOUCH = 'auto';</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/3.80.1/phaser.min.js"></script>
 <!--INLINE_ASSETS-->
-<script src="assets/sunlight_inline.js?v=0.7.2"></script>
-<script src="assets/bedroom/bedroom_inline.js?v=0.7.2"></script>
-<script src="assets/owner_v6/owner_v6_inline.js?v=0.7.2"></script>   <!-- 夜晚床上的主人 v6（tools/build_owner_v6.py）；拿掉這行就回到舊的主人 -->
-<script src="assets/owner_v5/owner_v5_inline.js?v=0.7.2"></script>
-<script src="assets/interact/interact_inline.js?v=0.7.2"></script>
+<script src="assets/sunlight_inline.js?v=0.7.3"></script>
+<script src="assets/bedroom/bedroom_inline.js?v=0.7.3"></script>
+<script src="assets/owner_v6/owner_v6_inline.js?v=0.7.3"></script>   <!-- 夜晚床上的主人 v6（tools/build_owner_v6.py）；拿掉這行就回到舊的主人 -->
+<script src="assets/owner_v5/owner_v5_inline.js?v=0.7.3"></script>
+<script src="assets/interact/interact_inline.js?v=0.7.3"></script>
 <!--/INLINE_ASSETS-->
-<script src="src/sunlight.js?v=0.7.2"></script>
-<script src="src/scenes.js?v=0.7.2"></script>
-<script src="src/owner.js?v=0.7.2"></script>
-<script src="src/AlertSystem.js?v=0.7.2"></script>
-<script src="src/MissionManager.js?v=0.7.2"></script>
-<script src="src/MissionHUD.js?v=0.7.2"></script>
-<script src="src/TapNav.js?v=0.7.2"></script>
-<script src="src/Interactables.js?v=0.7.2"></script>
-<script src="src/BedroomScene.js?v=0.7.2"></script>
-<script src="assets/bedroom_day/day_inline.js?v=0.7.2"></script>
-<script src="assets/tissue/tissue_inline.js?v=0.7.2"></script>
-<script src="src/DayMode.js?v=0.7.2"></script>
-<script src="src/BathMode.js?v=0.7.2"></script>
-<script src="src/Audio.js?v=0.7.2"></script>
-<script src="src/Shell.js?v=0.7.2"></script>
+<script src="src/sunlight.js?v=0.7.3"></script>
+<script src="src/scenes.js?v=0.7.3"></script>
+<script src="src/owner.js?v=0.7.3"></script>
+<script src="src/AlertSystem.js?v=0.7.3"></script>
+<script src="src/MissionManager.js?v=0.7.3"></script>
+<script src="src/MissionHUD.js?v=0.7.3"></script>
+<script src="src/TapNav.js?v=0.7.3"></script>
+<script src="src/Interactables.js?v=0.7.3"></script>
+<script src="src/BedroomScene.js?v=0.7.3"></script>
+<script src="assets/bedroom_day/day_inline.js?v=0.7.3"></script>
+<script src="assets/tissue/tissue_inline.js?v=0.7.3"></script>
+<script src="src/DayMode.js?v=0.7.3"></script>
+<script src="src/BathMode.js?v=0.7.3"></script>
+<script src="src/Audio.js?v=0.7.3"></script>
+<script src="src/Shell.js?v=0.7.3"></script>
 <script>
   (async () => {
     try { await document.fonts.load('16px "Zen Maru Gothic"'); } catch (e) {}
     // 外層畫面（src/Shell.js，照 PRD v1.0）：開場 → 選貓 → 取名 → 選關 → 任務說明，按「開始任務」才進遊戲
     // 回到選關會帶 ?to=levels 重新整理；還沒有登入，白天、夜晚都能玩
     if (window.SSMAudio) SSMAudio.bgm('title');
-    window.SSM_LEVEL = await SSMShell.run();
+    const shellDone = SSMShell.run();   // 外層畫面出來了 → 收起開啟遊戲的讀取畫面
+    SSMLoading.bootDone();
+    window.SSM_LEVEL = await shellDone;
+    SSMLoading.level(window.SSM_LEVEL);   // 進關卡的讀取畫面（這一關的形象照），關卡畫好自動收起
     if (window.SSM_LEVEL && window.SSM_LEVEL.room === 'bath' && typeof ssmApplyBath === 'function') ssmApplyBath();   // 浴室・夜晚
     else if (window.SSM_LEVEL && window.SSM_LEVEL.time === 'day' && typeof ssmApplyDay === 'function') ssmApplyDay();   // 臥室・白天
     // 手機直拿（或電腦加 ?portrait=1）：畫布改成直的，寬 941、高照螢幕比例
@@ -128,6 +133,7 @@ window.SUNLIGHT_TOUCH = 'auto';</script>
       scale: { mode: Phaser.Scale.FIT, autoCenter: portrait ? Phaser.Scale.CENTER_BOTH : Phaser.Scale.CENTER_HORIZONTALLY },
       scene: [BedroomScene],
     });
+    SSMLoading.attach(game);
     game.registry.set('debug', false);
     game.registry.set('editor', false);
     window.__game = game;
