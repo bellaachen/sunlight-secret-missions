@@ -17,12 +17,13 @@
 const BATH_PROPS = {        // tools/build_bath_props.py → assets/bathroom/props.json
   tp: { sprite: [197, 453, 55, 70], patch: [184, 440] },
   cup: { sprite: [477, 280, 58, 101], patch: [463, 266] },
-  duck: { sprite: [1507, 470, 76, 79], patch: [1487, 449] },
+  duck: { sprite: [1507, 470, 76, 79], patch: [1486, 455] },
+  towel: { pos: [1433, 400], size: [171, 318], bar: [[1445, 410], [1602, 452]] },   // 淡米色浴巾（GPT 掛在前面那片玻璃上的版本）
   litterFront: [636, 516],
 };
 const BATH_OWNER = { x: 20, y: 280 };
 const BATH_MAT = [[1035, 706], [1190, 645], [1372, 750], [1215, 826]];   // 浴室踏墊（玻璃門外）
-const BATH_TOWEL = { x: 1544, y: 462, scale: 0.8 };    // 掛在淋浴間前面那片大玻璃外側（原本小鴨子的前面）
+const BATH_TOWEL = { x: 1518, y: 560 };   // 浴巾中間（點這裡扯）
 const BATH_DUCK = { x: 1218, y: 450, scale: 0.9 };      // 小鴨子漂在浴缸左邊的水上（背景圖裡的鴨子用補丁蓋掉，改畫在這裡）                     // 浴巾桿的中心（掛在淋浴間玻璃外側）
 const BATH_WATER_MS = 6000;                                               // 水龍頭開著幾毫秒
 
@@ -98,8 +99,8 @@ function ssmApplyBath() {
       requires: ['sink'], approachFrom: { sink: { x: 530, y: 410, radius: 40 } } },
     { id: 'bath_duck', type: 'interact', bonus: 'duck', label: '把小鴨子撈出來', point: { x: BATH_DUCK.x, y: BATH_DUCK.y - 30 }, radius: 50,
       requires: ['tub'], approachFrom: { tub: { x: 1182, y: 491, radius: 40 } } },
-    { id: 'bath_towel', type: 'interact', bonus: 'towel', label: '把浴巾扯下來', point: { x: BATH_TOWEL.x, y: BATH_TOWEL.y + 80 }, radius: 70,
-      requires: ['floor'], approachFrom: { floor: { x: 1515, y: 905, radius: 45 } } },
+    { id: 'bath_towel', type: 'interact', bonus: 'towel', label: '把浴巾扯下來', point: { x: BATH_TOWEL.x, y: BATH_TOWEL.y }, radius: 90,
+      requires: ['floor'], approachFrom: { floor: { x: 1490, y: 890, radius: 50 } } },
     { id: 'bath_litter', type: 'interact', bonus: 'litter', label: '在貓砂盆裡挖沙上廁所', point: { x: 785, y: 535 }, radius: 80,
       requires: ['litter'] },
   ];
@@ -238,14 +239,13 @@ Object.assign(BedroomScene.prototype, {
     this.waterT = 0;
     // 會被撥動的道具（還沒撥之前就是背景圖的一部分；撥了才蓋補丁、變成會動的東西）
     const T = BATH_TOWEL;
-    this.towelBar = this.add.graphics().setDepth(861);   // 畫在浴巾上面，跟浴巾圖裡的桿子重疊成一根   // 玻璃在浴缸前面：浴巾要蓋在浴缸邊緣上的阿光前面
+    this.towelBar = this.add.graphics().setDepth(859);   // 玻璃在浴缸前面：浴巾要蓋在浴缸邊緣上的阿光前面
     // 玻璃上的毛巾掛鉤（貼在淋浴間玻璃外側，浴巾從一個點垂下來）
-    // 毛巾桿：疊在浴巾圖本身那根桿子上（同一個位置、同一個斜度），浴巾扯掉之後桿子還在
-    const L = { x: T.x - 60, y: T.y + 4 }, R = { x: T.x + 64, y: T.y + 46 };
-    this.towelBar.fillStyle(0x8f929a, 1).fillCircle(L.x, L.y, 5).fillCircle(R.x, R.y, 5)
-      .lineStyle(5, 0x9b9ea6, 1).lineBetween(L.x, L.y, R.x, R.y)
-      .lineStyle(2, 0xeef0f4, 1).lineBetween(L.x, L.y - 2, R.x, R.y - 2);
-    this.towel = this.add.image(T.x, T.y + 6, 'bath_towel').setOrigin(0.5, 0.02).setScale(T.scale).setDepth(860);
+    // 毛巾桿（玻璃上，跟玻璃一樣斜）＋淡米色浴巾；浴巾扯掉後桿子還在
+    const TW = BATH_PROPS.towel, [[bx0, by0], [bx1, by1]] = TW.bar;
+    this.towelBar.fillStyle(0x8f929a, 1).fillCircle(bx0, by0, 5).fillCircle(bx1, by1, 5)
+      .lineStyle(5, 0x9b9ea6, 1).lineBetween(bx0, by0, bx1, by1).lineStyle(2, 0xeef0f4, 1).lineBetween(bx0, by0 - 2, bx1, by1 - 2);
+    this.towel = this.add.image(TW.pos[0], TW.pos[1], 'bath_towel').setOrigin(0).setDepth(860);
     // 小鴨子：蓋掉背景裡原本的位置，畫在左邊的水上，輕輕上下漂
     this.add.image(BATH_PROPS.duck.patch[0], BATH_PROPS.duck.patch[1], 'bath_patch_duck').setOrigin(0).setDepth(0.55);
     this.duck = this.add.image(BATH_DUCK.x, BATH_DUCK.y, 'bath_duck').setOrigin(0.5, 1).setScale(BATH_DUCK.scale).setDepth(BATH_DUCK.y - 40);
@@ -347,7 +347,7 @@ Object.assign(BedroomScene.prototype, {
       case 'bath_towel': {
         m.completeBonus('towel');
         const t = this.towel;
-        this.tweens.add({ targets: t, y: 900, x: t.x - 40, scaleY: BATH_TOWEL.scale * 0.3, angle: -8, duration: 420, ease: 'Quad.In',
+        this.tweens.add({ targets: t, y: 800, x: t.x - 30, scaleY: 0.3, angle: -6, duration: 420, ease: 'Quad.In',
           onComplete: () => { t.setDepth(905); this.bathNoise(Math.round(P * 0.6), 1480, 830, '唰！'); window.SSMAudio && SSMAudio.sfx('land'); } });
         return true;
       }
