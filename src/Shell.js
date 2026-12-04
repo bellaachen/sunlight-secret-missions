@@ -690,8 +690,8 @@ body.ssm-shell-open{overflow:hidden}
   }
 
   /** 遊戲結束（MissionHUD 的結算改走這裡） */
-  // 被發現時的主人大頭特寫（每關一張；白天還沒有圖 → 用貓的頭像）
-  const CAUGHT = { 'bed-night': 'assets/ui/caught_bed-night.png', 'bath-night': 'assets/ui/caught_bath-night.png' };
+  // 被發現時的主人大頭特寫（每關一張，GPT 畫的；references/caught_*）
+  const CAUGHT = { 'bed-night': 'assets/ui/caught_bed-night.webp', 'bed-day': 'assets/ui/caught_bed-day.webp', 'bath-night': 'assets/ui/caught_bath-night.webp' };
   const CAUGHT_SAY = { 'bed-night': '……你在幹嘛？', 'bath-night': '咦？！你在做什麼！', 'bed-day': '喂！不要鬧！' };
   function result(win) {
     const s = scene(); if (!s || !level) return;

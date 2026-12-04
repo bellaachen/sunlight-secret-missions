@@ -16,6 +16,10 @@
 
 - （目前和公開頁相同）
 
+## v0.8.2 — 2026-12-04
+
+- 結算畫面：白天、夜晚臥室換上 GPT 新畫的「抓到了」大頭特寫（`references/caught_bed-*_gpt.png` → `assets/ui/caught_*.webp`），三關都有了
+
 ## v0.8.1 — 2026-12-04
 
 - 浴室：浴巾換成 GPT 畫的米色版本（`references/bathroom/gpt_towel_beige.png`），玫瑰金毛巾桿兩端的座子也用 GPT 的；浴巾扯掉後整根桿子還在
