@@ -18,7 +18,7 @@ const BATH_PROPS = {        // tools/build_bath_props.py → assets/bathroom/pro
   tp: { sprite: [197, 453, 55, 70], patch: [184, 440] },
   cup: { sprite: [477, 280, 58, 101], patch: [463, 266] },
   duck: { sprite: [1507, 470, 76, 79], patch: [1486, 455] },
-  towel: { pos: [1433, 400], size: [171, 318], bar: [[1445, 410], [1602, 452]] },   // 淡米色浴巾（GPT 掛在前面那片玻璃上的版本）
+  towel: { pos: [1437, 404], size: [162, 313], bar: [[1452, 414], [1588, 451]], mounts: [1429, 395] },   // 米色浴巾（GPT：references/bathroom/gpt_towel_beige.png）
   litterFront: [636, 516],
 };
 const BATH_OWNER = { x: 20, y: 280 };
@@ -225,7 +225,7 @@ Object.assign(BedroomScene.prototype, {
     const A = 'assets/bathroom/';
     if (this.textures.exists('bath_owner_scroll')) return;
     ['scroll', 'look', 'laugh', 'caught'].forEach(n => this.load.image('bath_owner_' + n, A + `owner_${n}.png`));
-    ['tp', 'cup', 'duck', 'towel'].forEach(n => this.load.image('bath_' + n, A + `sprite_${n}.png`));
+    ['tp', 'cup', 'duck', 'towel', 'towel_mounts'].forEach(n => this.load.image('bath_' + n, A + `sprite_${n}.png`));
     ['tp', 'cup', 'duck'].forEach(n => this.load.image('bath_patch_' + n, A + `patch_${n}.png`));
     this.load.image('bath_litter_front', A + 'litter_front.png');
   },
@@ -243,8 +243,8 @@ Object.assign(BedroomScene.prototype, {
     // 玻璃上的毛巾掛鉤（貼在淋浴間玻璃外側，浴巾從一個點垂下來）
     // 毛巾桿（玻璃上，跟玻璃一樣斜）＋淡米色浴巾；浴巾扯掉後桿子還在
     const TW = BATH_PROPS.towel, [[bx0, by0], [bx1, by1]] = TW.bar;
-    this.towelBar.fillStyle(0x8f929a, 1).fillCircle(bx0, by0, 5).fillCircle(bx1, by1, 5)
-      .lineStyle(5, 0x9b9ea6, 1).lineBetween(bx0, by0, bx1, by1).lineStyle(2, 0xeef0f4, 1).lineBetween(bx0, by0 - 2, bx1, by1 - 2);
+    this.towelBar.lineStyle(8, 0xb98f86, 1).lineBetween(bx0, by0, bx1, by1).lineStyle(3, 0xf3dcd6, 1).lineBetween(bx0, by0 - 2, bx1, by1 - 2);   // 玫瑰金桿子
+    this.add.image(TW.mounts[0], TW.mounts[1], 'bath_towel_mounts').setOrigin(0).setDepth(699.5);              // 兩端的座子（GPT 圖）
     this.towel = this.add.image(TW.pos[0], TW.pos[1], 'bath_towel').setOrigin(0).setDepth(700);   // 比浴缸邊緣上的阿光前面、比地板上（跳起來）的阿光後面
     // 小鴨子：蓋掉背景裡原本的位置，畫在左邊的水上，輕輕上下漂
     this.add.image(BATH_PROPS.duck.patch[0], BATH_PROPS.duck.patch[1], 'bath_patch_duck').setOrigin(0).setDepth(0.55);

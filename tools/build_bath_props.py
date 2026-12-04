@@ -94,24 +94,26 @@ x, y, w, h = cv2.boundingRect((a > 5).astype(np.uint8))
 pt = cv2.cvtColor(np.clip(nd, 0, 255).astype(np.uint8), cv2.COLOR_BGR2BGRA); pt[..., 3] = a
 cv2.imwrite(B + "patch_duck.png", pt[y:y + h, x:x + w]); meta["duck"]["patch"] = [x, y]
 
-# 浴巾：GPT 掛在前面那片玻璃上的版本（references/bathroom/gpt_towel_right.jpg，往右 3、上 4 對齊）
-# → sprite_towel.png（布，改成淡米色）＋ sprite_towel_bar.png（桿子，扯掉後還在）
-tw = _al("gpt_towel_right.jpg", 3, -4)
+# 浴巾：GPT 畫的米色浴巾掛在前面那片玻璃上（references/bathroom/gpt_towel_beige.png，往右 7、上 2 對齊），顏色照原圖
+tw = _al("gpt_towel_beige.png", 7, -2)
 th = cv2.cvtColor(tw, cv2.COLOR_BGR2HSV).astype(int)
-box = np.zeros(room.shape[:2], np.uint8); box[392:745, 1418:1602] = 1
-dif = np.abs(tw.astype(int) - room.astype(int)).sum(-1) > 45            # 跟底圖不一樣的地方＝浴巾（旁邊的水兩張一樣，不會被摳進來）
-tp = np.zeros(room.shape[:2], np.uint8); cv2.fillPoly(tp, [np.array([(1436, 400), (1604, 440), (1600, 740), (1430, 705)], np.int32)], 1)
-cloth = ((((th[..., 0] >= 116) & (th[..., 0] <= 135) & (th[..., 1] > 20) & (th[..., 1] < 110)) | ((th[..., 1] < 40) & (th[..., 2] > 200))) & dif & (tp > 0)).astype(np.uint8)
+dif = np.abs(tw.astype(int) - room.astype(int)).sum(-1) > 30
+tp = np.zeros(room.shape[:2], np.uint8)
+cv2.fillPoly(tp, [np.array([(1438, 404), (1580, 436), (1597, 458), (1598, 704), (1550, 716), (1436, 676)], np.int32)], 1)
+cloth = ((th[..., 2] > 190) & (th[..., 1] < 170) & dif & (tp > 0)).astype(np.uint8)
 cloth = clean(cloth, 7)
-# 前片和後片中間那條縫（顏色比較暗，沒被挑到）補起來：上下方向用長條把縫接起來，再把洞填滿
 cloth = cv2.morphologyEx(cloth, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_RECT, (19, 9)))
 cs, _ = cv2.findContours(cloth, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE); cv2.drawContours(cloth, cs, -1, 255, -1)
 cloth = (cloth > 0).astype(np.uint8) * 255
-lum = cv2.cvtColor(tw, cv2.COLOR_BGR2GRAY).astype(np.float32)
-k = np.clip(lum / np.percentile(lum[cloth > 0], 90), 0, 1.08)[..., None]
-beige = np.array([196, 222, 238], np.float32)            # BGR：淡米色 (238, 222, 196)
-cl = cv2.cvtColor(np.clip(beige * k, 0, 255).astype(np.uint8), cv2.COLOR_BGR2BGRA); cl[..., 3] = cv2.GaussianBlur(cloth, (0, 0), 0.7)
+cl = cv2.cvtColor(tw, cv2.COLOR_BGR2BGRA); cl[..., 3] = cv2.GaussianBlur(cloth, (0, 0), 0.7)
 x, y, w, h = cv2.boundingRect(cloth); cv2.imwrite(B + "sprite_towel.png", cl[y:y + h, x:x + w]); meta["towel"] = {"pos": [x, y], "size": [w, h]}
-meta["towel_bar"] = [[1445, 410], [1602, 452]]        # 桿子兩端（遊戲裡用程式畫，扯掉浴巾後還在）
+# 毛巾桿兩端的座子（GPT 圖裡的玫瑰金座子），中間那段桿子在遊戲裡用程式畫（被浴巾擋住的部分 GPT 沒畫）
+mt = np.zeros(room.shape[:2], np.uint8)
+cv2.rectangle(mt, (1429, 395), (1462, 430), 1, -1); cv2.rectangle(mt, (1573, 437), (1621, 469), 1, -1)
+mt = (mt > 0) & dif & (cloth == 0) & (th[..., 2] > 120)
+mt = cv2.morphologyEx(mt.astype(np.uint8) * 255, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+ms = cv2.cvtColor(tw, cv2.COLOR_BGR2BGRA); ms[..., 3] = cv2.GaussianBlur(mt, (0, 0), 0.6)
+x, y, w, h = cv2.boundingRect(mt); cv2.imwrite(B + "sprite_towel_mounts.png", ms[y:y + h, x:x + w]); meta["towel_mounts"] = [x, y]
+meta["towel_bar"] = [[1452, 414], [1588, 451]]        # 桿子兩端（遊戲裡用程式畫，扯掉浴巾後還在）
 json.dump(meta, open(B + "props.json", "w"), indent=1)
 print("gpt:", json.dumps({k: meta[k] for k in ("duck", "towel", "towel_bar")}))
