@@ -288,7 +288,9 @@ class BedroomScene extends Phaser.Scene {
     this.alertSys.on('fail', () => {
       this.missionMgr.fail(this.alertSys);
       this.endMission();
-      this.hud.showWakeCloseup(({ y }) => { this.hud.showFail(this.missionMgr.result(this.alertSys), y); this.endReady = true; });
+      // 有外層畫面（SSMShell）：主人在房間裡醒來的反應看 1.6 秒，再出統一的失敗卡（卡片上有主人的大頭特寫）
+      if (window.SSMShell) this.time.delayedCall(1600, () => { this.hud.dim(); this.hud.showFail(this.missionMgr.result(this.alertSys), this.VH / 2); this.endReady = true; });
+      else this.hud.showWakeCloseup(({ y }) => { this.hud.showFail(this.missionMgr.result(this.alertSys), y); this.endReady = true; });
     });
     this.missionMgr.on('step', st => {
       const s = this.cat.sprite;
@@ -789,6 +791,7 @@ class BedroomScene extends Phaser.Scene {
     if (this.ended) {
       if (this.endReady && Phaser.Input.Keyboard.JustDown(k.SPACE)) { this.scene.restart(); return; }
       this.bubble.setVisible(false); this.ring.setVisible(false);
+      if (window.SSMShell) { this.bar.setText(''); this.barBg.clear(); this.drawDebug([]); return; }   // 結算卡上有按鈕，不再寫「點一下畫面重新開始」
       this.bar.setText(this.touch && this.endReady ? '點一下畫面重新開始' : this.missionMgr.state === 'success' ? '任務完成' : (this.missionMgr.def.failBar || '主人醒來了…')); const bw0 = this.bar.width + 56;
       this.barBg.clear().fillStyle(0x3b2620, 0.72).fillRoundedRect(this.VW / 2 - bw0 / 2, this.barY, bw0, 52, 26);
       this.drawDebug([]);

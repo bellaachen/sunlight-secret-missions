@@ -690,14 +690,26 @@ body.ssm-shell-open{overflow:hidden}
   }
 
   /** 遊戲結束（MissionHUD 的結算改走這裡） */
+  // 被發現時的主人大頭特寫（每關一張；白天還沒有圖 → 用貓的頭像）
+  const CAUGHT = { 'bed-night': 'assets/ui/caught_bed-night.png', 'bath-night': 'assets/ui/caught_bath-night.png' };
+  const CAUGHT_SAY = { 'bed-night': '……你在幹嘛？', 'bath-night': '咦？！你在做什麼！', 'bed-day': '喂！不要鬧！' };
   function result(win) {
     const s = scene(); if (!s || !level) return;
     const c = cur(), key = level.key, lv = LEVELS[key];
     const G = { peak: win ? Math.round(s.alertSys.max || 0) : 100, bonus: !!(s.missionMgr.bonus || []).some(b => b.done && !b.minor) };
-    const card = $('#ssm-card', root);
+    const card = $('#ssm-card', root), M = s.missionMgr;
+    const tasks = (M.bonus || []).filter(b => !b.minor), done = tasks.filter(b => b.done), goal = M.taskGoal || 5;
+    // 這次做了哪幾件搗蛋（過關、失敗都列）
+    const taskList = `<div class="box" style="margin:0;align-self:stretch;font-size:12.5px;line-height:1.5"><b style="display:block;margin-bottom:4px">搗蛋 ${done.length}/${goal}</b><div style="display:grid;grid-template-columns:1fr 1fr;gap:3px 10px">${tasks.map(t => `<span style="${t.done ? 'color:#3d2a22' : 'opacity:.4'}">${t.done ? '✓' : '・'} ${t.text}</span>`).join('')}</div></div>`;
     if (!win) {
-      card.innerHTML = `<span class="ava" style="width:100px;height:100px;border:4px solid #E7A08A">${avaHTML(S.cat, c.hat)}</span>
+      // 統一的失敗畫面：主人「抓到了」的大頭特寫＋一句話＋這次的搗蛋＋小提示
+      const face = CAUGHT[key];
+      card.innerHTML = (face
+          ? `<span style="width:132px;height:132px;border-radius:50%;overflow:hidden;border:5px solid #fffaf3;box-shadow:0 0 0 4px #E7A08A;background:#f7e4d4;display:block"><img src="${face}" style="width:100%;height:100%;object-fit:cover"></span>
+             <p style="margin:-4px 0 0;font-weight:700;color:#C2563E">「${CAUGHT_SAY[key] || '咦？！'}」</p>`
+          : `<span class="ava" style="width:100px;height:100px;border:4px solid #E7A08A">${avaHTML(S.cat, c.hat)}</span>`) + `
         <h2>被主人發現了！</h2>
+        ${taskList}
         <p class="box" style="margin:0"><b>小提示</b>　${lv.tip}</p>
         <div class="row2" style="align-self:stretch"><button class="big ghost" id="r-out">回到選關</button><button class="big" id="r-again">再試一次</button></div>`;
     } else {
@@ -709,7 +721,7 @@ body.ssm-shell-open{overflow:hidden}
         <h2>任務完成！</h2>
         <div class="stars">${[0, 1, 2, 3, 4].map(() => '<span>★</span>').join('')}</div>
         <p style="margin:0;font-size:14px" class="muted">整關最高警戒值 ${G.peak}${n === 5 ? '・完美潛行！' : ''}</p>
-        ${checklist(G)}${reward}
+        ${taskList}${checklist(G)}${reward}
         <div class="row2" style="align-self:stretch"><button class="big ghost" id="r-again">再玩一次</button><button class="big" id="r-out">回到選關</button></div>`;
       let k = 0;
       CONDS.forEach((cd, i) => { if (!cd.ok(G)) return; const idx = k++; setTimeout(() => {

@@ -239,13 +239,13 @@ Object.assign(BedroomScene.prototype, {
     this.waterT = 0;
     // 會被撥動的道具（還沒撥之前就是背景圖的一部分；撥了才蓋補丁、變成會動的東西）
     const T = BATH_TOWEL;
-    this.towelBar = this.add.graphics().setDepth(859);   // 玻璃在浴缸前面：浴巾要蓋在浴缸邊緣上的阿光前面
+    this.towelBar = this.add.graphics().setDepth(699);   // 玻璃在浴缸前面：浴巾要蓋在浴缸邊緣上的阿光前面
     // 玻璃上的毛巾掛鉤（貼在淋浴間玻璃外側，浴巾從一個點垂下來）
     // 毛巾桿（玻璃上，跟玻璃一樣斜）＋淡米色浴巾；浴巾扯掉後桿子還在
     const TW = BATH_PROPS.towel, [[bx0, by0], [bx1, by1]] = TW.bar;
     this.towelBar.fillStyle(0x8f929a, 1).fillCircle(bx0, by0, 5).fillCircle(bx1, by1, 5)
       .lineStyle(5, 0x9b9ea6, 1).lineBetween(bx0, by0, bx1, by1).lineStyle(2, 0xeef0f4, 1).lineBetween(bx0, by0 - 2, bx1, by1 - 2);
-    this.towel = this.add.image(TW.pos[0], TW.pos[1], 'bath_towel').setOrigin(0).setDepth(860);
+    this.towel = this.add.image(TW.pos[0], TW.pos[1], 'bath_towel').setOrigin(0).setDepth(700);   // 比浴缸邊緣上的阿光前面、比地板上（跳起來）的阿光後面
     // 小鴨子：蓋掉背景裡原本的位置，畫在左邊的水上，輕輕上下漂
     this.add.image(BATH_PROPS.duck.patch[0], BATH_PROPS.duck.patch[1], 'bath_patch_duck').setOrigin(0).setDepth(0.55);
     this.duck = this.add.image(BATH_DUCK.x, BATH_DUCK.y, 'bath_duck').setOrigin(0.5, 1).setScale(BATH_DUCK.scale).setDepth(BATH_DUCK.y - 40);
@@ -266,7 +266,8 @@ Object.assign(BedroomScene.prototype, {
       this.missionMgr.fail(this.alertSys);
       this.endMission();
       this.owner.once('noticeComplete', () => {
-        this.hud.showWakeCloseup(({ y }) => { this.hud.showFail(this.missionMgr.result(this.alertSys), y); this.endReady = true; });
+        if (window.SSMShell) { this.hud.dim(); this.hud.showFail(this.missionMgr.result(this.alertSys), this.VH / 2); this.endReady = true; }   // 統一的失敗卡（卡上有特寫）
+        else this.hud.showWakeCloseup(({ y }) => { this.hud.showFail(this.missionMgr.result(this.alertSys), y); this.endReady = true; });
       });
     });
     this.missionMgr.on('napReset', () => this.hud.float(this.cat.sprite.x, this.cat.sprite.y - 110, '動了一下，重來', '#ffd9c2', 22));
@@ -345,10 +346,25 @@ Object.assign(BedroomScene.prototype, {
         return true;
       }
       case 'bath_towel': {
+        // 阿光往上跳、前爪勾住浴巾下緣，掛著晃一下，跟浴巾一起掉下來
         m.completeBonus('towel');
-        const t = this.towel;
-        this.tweens.add({ targets: t, y: 800, x: t.x - 30, scaleY: 0.3, angle: -6, duration: 420, ease: 'Quad.In',
-          onComplete: () => { t.setDepth(905); this.bathNoise(Math.round(P * 0.6), 1480, 830, '唰！'); window.SSMAudio && SSMAudio.sfx('land'); } });
+        const t = this.towel, c = this.cat, y0 = s.y, x0 = s.x;
+        this.busy = true; c.frozen = true; c.facingLeft = BATH_TOWEL.x < s.x;
+        const sy = s.scaleY, up = 95, tx = Phaser.Math.Clamp(x0, BATH_TOWEL.x - 50, BATH_TOWEL.x + 50);
+        this.tweens.chain({ targets: s, tweens: [
+          { scaleY: sy * 0.86, duration: 110, ease: 'Quad.Out' },                                    // 蹲一下
+          { scaleY: sy * 1.06, y: y0 - up, x: tx, duration: 230, ease: 'Quad.Out' },                 // 往上跳
+          { scaleY: sy, duration: 60 },
+          { angle: 6, duration: 90, yoyo: true, repeat: 1, onStart: () => {                         // 掛在浴巾上晃
+            this.tweens.add({ targets: t, angle: 3, duration: 90, yoyo: true, repeat: 1 });
+            this.hud.float(BATH_TOWEL.x, BATH_TOWEL.y - 60, '嘿咻！', '#fffaf3', 26); } },
+          { y: y0, x: x0, duration: 300, ease: 'Quad.In', onStart: () => {                          // 一起掉下來
+            this.tweens.add({ targets: t, y: 800, x: t.x - 30, scaleY: 0.3, angle: -6, duration: 320, ease: 'Quad.In',
+              onComplete: () => { t.setDepth(880); } }); } },
+          { scaleY: sy * 0.9, duration: 80, yoyo: true, onComplete: () => {
+            s.setAngle(0); this.busy = false; c.frozen = false;
+            this.bathNoise(Math.round(P * 0.6), 1480, 830, '唰！'); window.SSMAudio && SSMAudio.sfx('land'); } },
+        ] });
         return true;
       }
       case 'bath_litter': {
@@ -390,6 +406,7 @@ Object.assign(BedroomScene.prototype, {
     }
     this.litterFront.setVisible(this.level === 'litter');
     this.missionMgr.update(dt, { level: this.level, x: s.x, y: s.y, moving: cat.moving, busy: this.busy, alert: this.alertSys });
+    if (this.alertSys.failed) this.owner.update(dt);   // 被發現之後警戒值不再更新，主人的「嚇一跳」要自己跑完
     this.alertSys.update(dt, { moving: cat.moving, sneak: this.isSneaking(), onDesk: false, hidden: false, busy: this.busy, masked: this.bathMasked() });
     this.updateNap();
     this.hud.update(dt, cat, false, this.levelLabel(this.level));
