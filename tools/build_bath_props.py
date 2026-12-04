@@ -103,6 +103,10 @@ dif = np.abs(tw.astype(int) - room.astype(int)).sum(-1) > 45            # 跟底
 tp = np.zeros(room.shape[:2], np.uint8); cv2.fillPoly(tp, [np.array([(1436, 400), (1604, 440), (1600, 740), (1430, 705)], np.int32)], 1)
 cloth = ((((th[..., 0] >= 116) & (th[..., 0] <= 135) & (th[..., 1] > 20) & (th[..., 1] < 110)) | ((th[..., 1] < 40) & (th[..., 2] > 200))) & dif & (tp > 0)).astype(np.uint8)
 cloth = clean(cloth, 7)
+# 前片和後片中間那條縫（顏色比較暗，沒被挑到）補起來：上下方向用長條把縫接起來，再把洞填滿
+cloth = cv2.morphologyEx(cloth, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_RECT, (19, 9)))
+cs, _ = cv2.findContours(cloth, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE); cv2.drawContours(cloth, cs, -1, 255, -1)
+cloth = (cloth > 0).astype(np.uint8) * 255
 lum = cv2.cvtColor(tw, cv2.COLOR_BGR2GRAY).astype(np.float32)
 k = np.clip(lum / np.percentile(lum[cloth > 0], 90), 0, 1.08)[..., None]
 beige = np.array([196, 222, 238], np.float32)            # BGR：淡米色 (238, 222, 196)

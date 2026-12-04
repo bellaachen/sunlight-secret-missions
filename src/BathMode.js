@@ -23,7 +23,7 @@ const BATH_PROPS = {        // tools/build_bath_props.py → assets/bathroom/pro
 };
 const BATH_OWNER = { x: 20, y: 280 };
 const BATH_MAT = [[1035, 706], [1190, 645], [1372, 750], [1215, 826]];   // 浴室踏墊（玻璃門外）
-const BATH_TOWEL = { x: 1518, y: 560 };   // 浴巾中間（點這裡扯）
+const BATH_TOWEL = { x: 1518, y: 590 };   // 浴巾中間（點這裡扯；範圍蓋住整條浴巾再大一圈）
 const BATH_DUCK = { x: 1218, y: 450, scale: 0.9 };      // 小鴨子漂在浴缸左邊的水上（背景圖裡的鴨子用補丁蓋掉，改畫在這裡）                     // 浴巾桿的中心（掛在淋浴間玻璃外側）
 const BATH_WATER_MS = 6000;                                               // 水龍頭開著幾毫秒
 
@@ -99,7 +99,7 @@ function ssmApplyBath() {
       requires: ['sink'], approachFrom: { sink: { x: 530, y: 410, radius: 40 } } },
     { id: 'bath_duck', type: 'interact', bonus: 'duck', label: '把小鴨子撈出來', point: { x: BATH_DUCK.x, y: BATH_DUCK.y - 30 }, radius: 50,
       requires: ['tub'], approachFrom: { tub: { x: 1182, y: 491, radius: 40 } } },
-    { id: 'bath_towel', type: 'interact', bonus: 'towel', label: '把浴巾扯下來', point: { x: BATH_TOWEL.x, y: BATH_TOWEL.y }, radius: 90,
+    { id: 'bath_towel', type: 'interact', bonus: 'towel', label: '把浴巾扯下來', point: { x: BATH_TOWEL.x, y: BATH_TOWEL.y }, radius: 175,
       requires: ['floor'], approachFrom: { floor: { x: 1490, y: 890, radius: 50 } } },
     { id: 'bath_litter', type: 'interact', bonus: 'litter', label: '在貓砂盆裡挖沙上廁所', point: { x: 785, y: 535 }, radius: 80,
       requires: ['litter'] },
