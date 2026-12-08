@@ -63,6 +63,9 @@ function frontEdgeY(poly, x) {
   return best;
 }
 
+// 夜晚踩到主人臉上：一踩上去 +10，之後每秒 +18（跟浴室跳到主人腿上一樣）
+const FACE_STEP = { land: 10, perSec: 18 };
+
 class BedroomScene extends Phaser.Scene {
   constructor() { super('BedroomScene'); }
 
@@ -420,6 +423,12 @@ class BedroomScene extends Phaser.Scene {
     if (this.day) { this.updateDayMission(dt); return; }
     const cat = this.cat, s = cat.sprite, P = this.alertParams;
     const onBed = this.level === 'bed' && !this.busy;
+    // 踩到主人臉上（床上「障礙」那一塊）：警戒值很快上升，跟浴室跳到主人腿上一樣（Bella 2026-12-08）
+    const bw = onBed && this.walkOf('bed'), onFace = bw && bw.blockedPts.some(b => pointInPoly(b, s.x, s.y));
+    if (onFace && !this.ended) {
+      if (!this.onFace) { this.onFace = true; this.alertSys.bump(FACE_STEP.land, 'face'); this.showToast('主人：「嗯……？什麼東西……」'); }
+      this.alertSys.bump(FACE_STEP.perSec * dt / 1000, 'face');
+    } else this.onFace = false;
     this.missionMgr.update(dt, { level: this.level, x: s.x, y: s.y, moving: cat.moving, busy: this.busy, alert: this.alertSys });
     this.alertSys.update(dt, {
       onBed, moving: cat.moving, sneak: this.isSneaking(),
@@ -448,7 +457,7 @@ class BedroomScene extends Phaser.Scene {
       // 可行走平台：腳底那一條線必須整條在平台範圍內、且不碰到平台上的障礙物（例：主人的臉、筆電）
       const yb = r.y + r.h;
       return [r.x + 4, r.x + r.w / 2, r.x + r.w - 4].some(x =>
-        !pointInPoly(walk.pts, x, yb) || walk.blockedPts.some(b => pointInPoly(b, x, yb)));
+        !pointInPoly(walk.pts, x, yb) || (!(!this.day && !this.bath && this.level === 'bed') && walk.blockedPts.some(b => pointInPoly(b, x, yb))));   // 夜晚：主人的臉可以踩上去（會很快被發現）
     }
     const xs = [r.x, r.x + r.w / 2, r.x + r.w], ys = [r.y, r.y + r.h];
     return xs.some(x => ys.some(y => this.blockedPoint(x, y)));
