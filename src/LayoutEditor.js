@@ -6,7 +6,7 @@
  *   在多邊形邊上「雙擊」：新增頂點　·　在頂點上「右鍵」：刪除頂點（至少保留 3 個）
  *   按住 Shift 拖曳多邊形內部：整塊移動
  *   觸發範圍圖層：在地板觸發圈裡「雙擊」＝複製一個新圈　·　在圈的中心點「右鍵」＝刪除這個圈（至少保留 1 個）
- *   1–8 切換圖層　·　Ctrl+Z 復原　·　P 面板換邊（面板擋到要編輯的地方時）　·　M／Esc 離開
+ *   數字鍵切換圖層（圖層照這一關有的平台產生）　·　Ctrl+Z 復原　·　P 面板換邊（面板擋到要編輯的地方時）　·　M／Esc 離開
  *
  *   改動會立即套用到碰撞與任務判定，並自動存成瀏覽器草稿（重新整理也不會不見）。
  *   自動檢查：落點不在可走範圍（會卡住）、落點在腳邊範圍內（步驟會直接完成）、觸發範圍走不到 → 地圖上紅圈標示。
@@ -55,16 +55,16 @@ class LayoutEditor {
     this.panelG = scene.add.graphics().setDepth(9950);
     this.texts = [];
     this.buttons = [];
+    // 圖層照這一關的設定產生（2026-12-08）：可以走的平台有哪些就列哪些（臥室：床、書桌、書櫃頂端；浴室：洗手台、浴缸邊緣）
+    const C = scene.cfg, walkLvs = Object.entries(C.levels || {}).filter(([k, l]) => k !== 'floor' && l.walk);
     this.layers = [
-      { name: '地板碰撞', color: 0xff5a4a },
-      { name: '牆線', color: 0x6fe08a },
-      { name: '床（可走範圍／障礙／落地點）', color: 0x6fe08a, level: 'bed' },
-      { name: '書桌', color: 0x6fe08a, level: 'desk' },
-      { name: '書櫃頂端', color: 0x6fe08a, level: 'bookshelf_top' },
-      { name: '主人的臉與腳邊範圍', color: 0xffd36a },
-      { name: '觸發範圍（圓圈）', color: 0x7ff7ff },
-      { name: '落點', color: 0xffe14a },
-    ];
+      { kind: 'floor', name: '地板碰撞', color: 0xff5a4a },
+      { kind: 'walls', name: '牆線', color: 0x6fe08a },
+      ...walkLvs.map(([k, l]) => ({ kind: 'level', level: k, name: `${l.label || k}（可走範圍、落地點）`, color: 0x6fe08a })),
+      ...(LE_LEVEL_ID() === 'bed-night' && C.ownerMission && C.ownerMission.face ? [{ kind: 'owner', name: '主人的臉與腳邊範圍', color: 0xffd36a }] : []),   // 只有夜晚臥室（主人在床上）
+      { kind: 'zones', name: '觸發範圍（圓圈）', color: 0x7ff7ff },
+      { kind: 'targets', name: '落點', color: 0xffe14a },
+    ].slice(0, 9);
     scene.input.mouse && scene.input.mouse.disableContextMenu();
     scene.input.on('pointerdown', p => this.onDown(p));
     scene.input.on('pointermove', p => this.onMove(p));
@@ -75,7 +75,7 @@ class LayoutEditor {
     kb.on('keydown-P', () => { if (this.active) this.switchSide(); });
     kb.on('keydown', e => {
       if (!this.active) return;
-      if (e.key >= '1' && e.key <= '8') { this.layer = Number(e.key) - 1; e.stopImmediatePropagation && e.stopImmediatePropagation(); }
+      if (e.key >= '1' && e.key <= String(this.layers.length)) { this.layer = Number(e.key) - 1; e.stopImmediatePropagation && e.stopImmediatePropagation(); }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') this.doUndo();
     });
     this.buildPanel();
@@ -102,14 +102,14 @@ class LayoutEditor {
     const circle = (obj, rKey = 'radius', center = obj) => out.push({ type: 'circle', obj, rKey, center });
     const point = obj => out.push({ type: 'point', obj });
     const asList = v => [].concat(v || []);
-    switch (this.layer) {
-      case 0:
+    switch (L.kind) {
+      case 'floor':
         c.blockedFloorPolygons.forEach(p => p.ellipse ? out.push({ type: 'ellipse', obj: p.ellipse }) : out.push({ type: 'poly', pts: p, closed: true }));
         break;
-      case 1:
+      case 'walls':
         c.walkArea.wallLines.forEach(l => out.push({ type: 'poly', pts: l, closed: false }));
         break;
-      case 2: case 3: case 4: {
+      case 'level': {
         const lv = c.levels[L.level];
         if (lv.walk) {
           out.push({ type: 'poly', pts: lv.walk.polygon, closed: true });
@@ -118,21 +118,21 @@ class LayoutEditor {
         asList(lv.land).forEach(point);
         break;
       }
-      case 5: {
+      case 'owner': {
         const om = c.ownerMission;
         circle(om.face);
         circle(om, 'nearOwnerRadius', om.face);
         out.push({ type: 'ellipse', obj: c.missions[0].feetZone });
         break;
       }
-      case 6:
+      case 'zones':
         c.zones.forEach(z => {
           asList(z.approach).forEach(a => out.push({ type: 'circle', obj: a, rKey: 'radius', center: a, zone: z }));   // 地板觸發圈：可雙擊複製、右鍵刪除
           Object.values(z.approachFrom || {}).forEach(a => circle(a));
         });
         Object.values(c.levels).forEach(l => Object.values(l.exitApproach || {}).forEach(a => circle(a)));
         break;
-      case 7:
+      case 'targets':
         c.zones.forEach(z => { asList(z.target).forEach(point); Object.values(z.targetFrom || {}).forEach(point); });
         Object.values(c.levels).forEach(l => { asList(l.land).forEach(point); Object.values(l.exitTarget || {}).forEach(point); });
         break;
@@ -325,7 +325,7 @@ class LayoutEditor {
       Object.entries(lv.exitApproach || {}).forEach(([ex, a]) => { if (lv.walk && !this.reachable(name, a)) out.push({ x: a.x, y: a.y, msg: `${lv.label}往${c.levels[ex].label}的觸發範圍走不到` }); });
     }
     const m = c.missions && c.missions[0];
-    if (m && m.feetZone) {
+    if (m && m.feetZone && LE_LEVEL_ID() === 'bed-night') {   // 腳邊範圍只有夜晚臥室用得到
       const fz = m.feetZone, bed = c.zones.find(z => z.level === 'bed');
       L(bed && bed.target).forEach(t => { if (((t.x - fz.x) / fz.rx) ** 2 + ((t.y - fz.y) / fz.ry) ** 2 <= 1) out.push({ ...t, msg: '跳上床的落點在腳邊範圍內（步驟 2 會直接完成）' }); });
       if (!this.reachable('bed', { x: fz.x, y: fz.y, radius: Math.min(fz.rx, fz.ry) })) out.push({ x: fz.x, y: fz.y, msg: '腳邊範圍在床上走不到' });

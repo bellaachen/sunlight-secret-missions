@@ -765,7 +765,7 @@ class BedroomScene extends Phaser.Scene {
       this.hud.cardParts.forEach(o => o.setVisible(false));   // 任務卡收起來，不擋住書櫃、貓爬架
       this.hud.pillParts.forEach(o => o.setAlpha(0.25));
       this.bubble.setVisible(false); this.ring.setVisible(false);
-      this.bar.setText('✏️ 編輯模式　·　1–8 切換圖層　·　Ctrl+Z 復原　·　M 離開');
+      this.bar.setText('✏️ 編輯模式　·　' + (this.editor ? '1–' + this.editor.layers.length : '1–8') + ' 切換圖層　·　Ctrl+Z 復原　·　M 離開');
       const bw1 = this.bar.width + 56;
       this.barBg.clear().fillStyle(0x3b2620, 0.72).fillRoundedRect(this.VW / 2 - bw1 / 2, this.barY, bw1, 52, 26);
       this.drawDebug([]);
