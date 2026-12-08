@@ -16,19 +16,22 @@
 
 const BATH_PROPS = {        // tools/build_bath_props.py → assets/bathroom/props.json
   tp: { sprite: [197, 453, 55, 70], patch: [184, 440] },
-  cup: { sprite: [477, 280, 58, 101], patch: [463, 266] },
+  cup: { sprite: [481, 306, 49, 75], patch: [470, 295] },          // tools/fix_bath_cup.py（只留杯子和牙刷，不帶到鏡框、窗框）
   duck: { sprite: [1507, 470, 76, 79], patch: [1486, 455] },
-  towel: { pos: [1437, 404], size: [162, 313], bar: [[1452, 414], [1588, 451]], mounts: [1429, 395] },   // 米色浴巾（GPT：references/bathroom/gpt_towel_beige.png）
+  towel: { pos: [1437, 404], size: [162, 313], bar: [[1452, 414], [1588, 451]], mounts: [1430, 394] },   // 米色浴巾（GPT：references/bathroom/gpt_towel_beige.png）
   litterFront: [636, 516],
 };
 const BATH_OWNER = { x: 20, y: 280 };
 const BATH_MAT = [[1035, 706], [1190, 645], [1372, 750], [1215, 826]];   // 浴室踏墊（玻璃門外）
 const BATH_TOWEL = { x: 1518, y: 590 };   // 浴巾中間（點這裡扯；範圍蓋住整條浴巾再大一圈）
 const BATH_DUCK = { x: 1218, y: 450, scale: 0.9 };      // 小鴨子漂在浴缸左邊的水上（背景圖裡的鴨子用補丁蓋掉，改畫在這裡）                     // 浴巾桿的中心（掛在淋浴間玻璃外側）
-const SINK_BASIN = { x: 356, y: 409, rx: 74, ry: 11 };   // 洗手盆內緣（透視的圓角長方形；水最多漲到這裡）
+const SINK_BASIN = { x: 357, y: 407, rx: 80, ry: 12, px: 0.45, py: 0.6 };   // 洗手盆裡的水（水滿的時候）：中心、半寬、半高、圓角（px／py 越小越方）；開發版可以按 V 調
 const BATH_LAP = { x: 196, y: 600 };                    // 主人大腿上（阿光坐的地方）
 const BATH_LAP_PER_SEC = 18;                             // 待在主人腿上：警戒值每秒 +18（PRD 沒有，Bella 2026-12-08：要漲很快）
-const BATH_TP_END = { x: 226, y: 521 };                 // 捲筒衛生紙垂下來的那一角（從這裡被拉出來）
+const BATH_TP_END = { x: 251, y: 497 };                 // 捲筒衛生紙的下緣（主人圖裡的紙捲位置；從這裡被拉出來）
+const BATH_TP_W = { roll: 36, twist: 18, floor: 15 };   // 拉出來的衛生紙寬度：剛出紙捲（跟紙捲一樣寬）／被拉扭的地方／平躺在地上
+const BATH_TP_COLOR = { paper: 0xfdeee4, shade: 0xe2c3b0, edge: 0xd9b7a3, perf: 0xead3c4 };   // 跟底圖的紙捲同色（暖暖的白）
+const SINK_DEFAULT = { ...SINK_BASIN };
 const BATH_WATER_MS = 6000;                                               // 水龍頭開著幾毫秒
 
 const BATH_MISSION = {
@@ -260,6 +263,7 @@ Object.assign(BedroomScene.prototype, {
     this.tweens.add({ targets: this.duck, y: BATH_DUCK.y - 3, angle: 3, duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
     this.litterFront = this.add.image(BATH_PROPS.litterFront[0], BATH_PROPS.litterFront[1], 'bath_litter_front').setOrigin(0).setDepth(5200).setVisible(false);
     this.waterG = this.add.graphics().setDepth(0.7);
+    this.setupSinkTune();
     this.setupNap();
     this.alertSys = new DayAlert(P, this.owner);
     this.missionMgr = new BathMission(this.cfg.missions[0]);
@@ -291,19 +295,22 @@ Object.assign(BedroomScene.prototype, {
     const s = this.cat.sprite, A = BATH_TP_END;
     if (T.held || !T.pts) {
       const mx = s.x - s.displayWidth * 0.16, my = s.y - s.displayHeight * 0.3;   // 嘴巴（朝左）
-      const pts = [], curve = (p0, p1, p2, n) => { for (let i = 0; i <= n; i++) { const t = i / n, u = 1 - t; pts.push({ x: u * u * p0.x + 2 * u * t * p1.x + t * t * p2.x, y: u * u * p0.y + 2 * u * t * p1.y + t * t * p2.y }); } };
+      // 每個點帶寬度 w：剛從紙捲出來是整張紙的寬度，被拉著會扭成窄窄一條，平躺在地上看起來更扁
+      const pts = [], curve = (p0, p1, p2, n, w0, w1) => { for (let i = 0; i <= n; i++) { const t = i / n, u = 1 - t; pts.push({ x: u * u * p0.x + 2 * u * t * p1.x + t * t * p2.x, y: u * u * p0.y + 2 * u * t * p1.y + t * t * p2.y, w: w0 + (w1 - w0) * t }); } };
+      const W = BATH_TP_W;
       if (T.onSink) {
-        curve(A, { x: (A.x + mx) / 2, y: Math.max(A.y, my) + 40 }, { x: mx, y: my }, 18);       // 從紙捲彎上來到檯面上的嘴巴
+        curve(A, { x: (A.x + mx) / 2, y: Math.max(A.y, my) + 40 }, { x: mx, y: my }, 18, W.roll, W.twist);   // 從紙捲彎上來到檯面上的嘴巴
       } else {
-        const fy = Math.min(s.y - 2, 760), F = { x: 256, y: fy };                             // 先垂到地上：從主人的腿和櫃子中間的縫垂下來
-        curve(A, { x: 252, y: 540 }, { x: 251, y: 640 }, 8); pts.pop(); curve({ x: 251, y: 640 }, { x: 252, y: fy - 20 }, F, 6);
+        const fy = Math.min(s.y - 2, 760), F = { x: 274, y: fy };                             // 從紙捲往右前方斜斜垂下來，落在櫃子左邊的地上
+        curve(A, { x: 268, y: 536 }, { x: 268, y: 622 }, 9, W.roll, W.twist); pts.pop();
+        curve({ x: 268, y: 622 }, { x: 268, y: fy - 26 }, F, 6, W.twist, W.floor);
         const G = { x: Math.max(F.x + 10, mx - 30), y: s.y - 3 };                             // 沿著地板
-        for (let i = 1; i <= 8; i++) { const t = i / 8; pts.push({ x: F.x + (G.x - F.x) * t, y: F.y + (G.y - F.y) * t + Math.sin(t * Math.PI * 2) * 3 }); }
-        if (T.held) curve(G, { x: G.x + 10, y: G.y }, { x: mx, y: my }, 6);                   // 翹上來到嘴巴
+        for (let i = 1; i <= 10; i++) { const t = i / 10; pts.push({ x: F.x + (G.x - F.x) * t, y: F.y + (G.y - F.y) * t + Math.sin(t * Math.PI * 2) * 3, w: W.floor }); }
+        if (T.held) curve(G, { x: G.x + 10, y: G.y }, { x: mx, y: my }, 6, W.floor, W.twist);   // 翹上來到嘴巴
       }
       if (!T.held) {                                                                           // 鬆口：尾巴落到地上／檯面上
         const last = pts[pts.length - 1];
-        if (T.onSink) pts.push({ x: last.x + 18, y: last.y + 10 }); else pts[pts.length - 1] = { x: last.x, y: s.y - 3 };
+        if (T.onSink) pts.push({ x: last.x + 18, y: last.y + 10, w: W.floor }); else pts[pts.length - 1] = { x: last.x, y: s.y - 3, w: W.floor };
         T.pts = pts;
       }
       T.cur = pts;
@@ -311,14 +318,89 @@ Object.assign(BedroomScene.prototype, {
     const pts = T.cur;
     if (!this.tpG) this.tpG = this.add.graphics();
     const g = this.tpG.clear().setDepth(T.onSink ? 700 : (T.held ? s.y - 1 : 760));
-    g.lineStyle(13, 0xcfc6ba, 1).strokePoints(pts, false);
-    g.lineStyle(10, 0xfffdf8, 1).strokePoints(pts, false);
-    g.lineStyle(2, 0xf1ebe1, 1);                                                              // 衛生紙的虛線（撕線）
+    // 每一點的法線 → 左右兩條邊，填成一條有寬度的紙帶
+    const L = [], R = [], N = [];
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[Math.max(0, i - 1)], q = pts[Math.min(pts.length - 1, i + 1)], d = Math.hypot(q.x - p.x, q.y - p.y) || 1;
+      const nx = -(q.y - p.y) / d, ny = (q.x - p.x) / d, h = pts[i].w / 2;
+      N.push({ nx, ny }); L.push({ x: pts[i].x + nx * h, y: pts[i].y + ny * h }); R.push({ x: pts[i].x - nx * h, y: pts[i].y - ny * h });
+    }
+    const C = BATH_TP_COLOR;
+    g.fillStyle(C.shade, 1).fillPoints(L.concat(R.slice().reverse()).map(p => ({ x: p.x + 1, y: p.y + 2 })), true);   // 底下的影子／厚度
+    g.fillStyle(C.paper, 1).fillPoints(L.concat(R.slice().reverse()), true);
+    g.lineStyle(1.5, C.edge, 0.9).strokePoints(R, false);                                         // 背光那一邊
+    g.lineStyle(1, C.edge, 0.5).strokePoints(L, false);
+    g.lineStyle(1.2, C.perf, 0.9);                                                               // 一格一格的撕線
     let acc = 0;
     for (let i = 1; i < pts.length; i++) {
-      const p = pts[i - 1], q = pts[i], d = Math.hypot(q.x - p.x, q.y - p.y); acc += d;
-      if (acc > 22 && d > 0.5) { acc = 0; const nx = -(q.y - p.y) / d * 4, ny = (q.x - p.x) / d * 4; g.lineBetween(q.x - nx, q.y - ny, q.x + nx, q.y + ny); }
+      acc += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+      if (acc > 30) { acc = 0; const h = pts[i].w / 2 - 1, n = N[i]; g.lineBetween(pts[i].x + n.nx * h, pts[i].y + n.ny * h, pts[i].x - n.nx * h, pts[i].y - n.ny * h); }
     }
+  },
+
+  /* ---------- 開發版：調整水槽的水（V 鍵或左上角按鈕）----------
+   * 水會一直是滿的；拖中間的點移動、右邊的點調寬、下面的點調高，面板可以打數字、調圓角
+   * 調好按「複製數值」貼給 Claude，寫回 SINK_BASIN（調的結果也會先存在這個瀏覽器的開發版裡） */
+  setupSinkTune() {
+    if (window.SSM_PUBLIC) return;
+    try { const v = JSON.parse(localStorage.getItem('ssm_sink_tune') || 'null'); if (v) Object.assign(SINK_BASIN, v); } catch (e) {}
+    const btn = document.createElement('button');
+    btn.textContent = '💧 調整水槽的水（V）';
+    btn.style.cssText = 'position:fixed;left:8px;top:8px;z-index:200;font:700 13px system-ui,sans-serif;padding:6px 12px;border-radius:999px;border:1px solid #c9b9a8;background:#fffaf3;color:#4a3328;cursor:pointer';
+    btn.onclick = () => this.toggleSinkTune();
+    document.body.appendChild(btn);
+    this.sinkBtn = btn;
+    if (this.input.keyboard) this.input.keyboard.on('keydown-V', () => this.toggleSinkTune());
+    this.events.once('shutdown', () => { btn.remove(); this.sinkPanel && this.sinkPanel.remove(); });
+  },
+  toggleSinkTune() {
+    this.sinkTuning = !this.sinkTuning;
+    const B = SINK_BASIN, cat = this.cat;
+    this.sinkBtn.textContent = this.sinkTuning ? '✓ 調好了，回到遊戲（V）' : '💧 調整水槽的水（V）';
+    if (!this.sinkTuning) {
+      (this.sinkHandles || []).forEach(h => h.destroy()); this.sinkHandles = null;
+      this.sinkPanel && this.sinkPanel.remove(); this.sinkPanel = null;
+      this.sinkLine && this.sinkLine.clear(); cat.frozen = false; this.sinkLevel = 0;
+      return;
+    }
+    cat.frozen = true;
+    this.sinkLine = this.sinkLine || this.add.graphics().setDepth(9000);
+    const mk = (color, onDrag) => {
+      const h = this.add.circle(0, 0, 13, color, 1).setStrokeStyle(3, 0xffffff).setDepth(9001).setInteractive({ draggable: true, useHandCursor: true });
+      h.on('drag', (p, x, y) => { onDrag(x, y); this.syncSinkPanel(); });
+      return h;
+    };
+    this.sinkHandles = [
+      mk(0xd2694f, (x, y) => { B.x = Math.round(x); B.y = Math.round(y); }),                          // 中心：移動
+      mk(0x3d7fb3, (x) => { B.rx = Math.max(10, Math.round(Math.abs(x - B.x))); }),                    // 右邊：寬
+      mk(0x3d7fb3, (x, y) => { B.ry = Math.max(3, Math.round(Math.abs(y - B.y))); }),                  // 下面：高
+    ];
+    const P = document.createElement('div');
+    P.style.cssText = 'position:fixed;left:8px;top:48px;z-index:200;padding:10px 12px;border-radius:12px;background:#fffaf3;border:1px solid #c9b9a8;font:13px system-ui,sans-serif;color:#4a3328;display:grid;grid-template-columns:auto 70px;gap:4px 8px;align-items:center;box-shadow:0 6px 18px rgba(0,0,0,.15)';
+    const F = [['x', '左右位置', 1], ['y', '上下位置', 1], ['rx', '半寬', 1], ['ry', '半高', 1], ['px', '左右圓角', 0.05], ['py', '上下圓角', 0.05]];
+    P.innerHTML = F.map(([k, t, st]) => `<label for="sk-${k}">${t}</label><input id="sk-${k}" data-k="${k}" type="number" step="${st}" style="width:70px;font:inherit;padding:2px 4px">`).join('') +
+      '<button id="sk-copy" style="grid-column:1/-1;margin-top:4px;font:inherit;font-weight:700;padding:5px;border-radius:8px;border:0;background:#6B4430;color:#fff;cursor:pointer">複製數值</button>' +
+      '<button id="sk-reset" style="grid-column:1/-1;font:inherit;padding:4px;border-radius:8px;border:1px solid #c9b9a8;background:#fff;cursor:pointer">重設</button>' +
+      '<span style="grid-column:1/-1;font-size:11px;color:#8a7a6e">紅點：移動　藍點：寬、高</span>';
+    document.body.appendChild(P); this.sinkPanel = P;
+    P.addEventListener('input', e => { const k = e.target.dataset.k; if (k && e.target.value !== '') { B[k] = +e.target.value; this.syncSinkPanel(true); } });
+    P.querySelector('#sk-copy').onclick = () => {
+      const t = 'SINK_BASIN = ' + JSON.stringify(B);
+      (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => this.showToast('已複製：' + t), () => prompt('複製這行：', t));
+    };
+    P.querySelector('#sk-reset').onclick = () => { try { localStorage.removeItem('ssm_sink_tune'); } catch (e) {} Object.assign(B, SINK_DEFAULT); this.syncSinkPanel(); };
+    this.syncSinkPanel();
+  },
+  syncSinkPanel(fromInput) {
+    const B = SINK_BASIN;
+    try { localStorage.setItem('ssm_sink_tune', JSON.stringify(B)); } catch (e) {}
+    if (this.sinkPanel && !fromInput) this.sinkPanel.querySelectorAll('input').forEach(i => { i.value = B[i.dataset.k]; });
+  },
+  drawSinkTune() {
+    const B = SINK_BASIN, [c, r, b] = this.sinkHandles || [];
+    if (!c) return;
+    c.setPosition(B.x, B.y - 3); r.setPosition(B.x + B.rx, B.y - 3); b.setPosition(B.x - B.rx * 0.5, B.y - 3 + B.ry);
+    this.sinkLine.clear().lineStyle(1.5, 0xd2694f, 0.9).strokeRect(B.x - B.rx, B.y - 3 - B.ry, B.rx * 2, B.ry * 2);
   },
 
   /** 主人在笑、或水龍頭開著：聲音被蓋過去 */
@@ -447,7 +529,7 @@ Object.assign(BedroomScene.prototype, {
     this.waterT = Math.max(0, this.waterT - dt);
     // 水龍頭的水流＋洗手盆裡的積水（有深度：後面深、前面淺，水面有亮邊和漣漪；關水後慢慢退掉）
     const wg = this.waterG.clear(), on = this.waterT > 0, tt = this.time.now;
-    this.sinkLevel = Phaser.Math.Clamp((this.sinkLevel || 0) + (on ? dt / 2600 : -dt / 7000), 0, 1);
+    this.sinkLevel = this.sinkTuning ? 1 : Phaser.Math.Clamp((this.sinkLevel || 0) + (on ? dt / 2600 : -dt / 7000), 0, 1);
     const L = this.sinkLevel;
     if (L > 0.01) {
       const lv = Phaser.Math.Easing.Sine.Out(L), up = 3 * lv;
@@ -455,7 +537,7 @@ Object.assign(BedroomScene.prototype, {
         const pts = [];
         for (let i = 0; i < 40; i++) {
           const t = i / 40 * Math.PI * 2, c = Math.cos(t), si = Math.sin(t);
-          const x = Math.sign(c) * Math.pow(Math.abs(c), 0.45), y = Math.sign(si) * Math.pow(Math.abs(si), 0.6);
+          const x = Math.sign(c) * Math.pow(Math.abs(c), B.px), y = Math.sign(si) * Math.pow(Math.abs(si), B.py);
           pts.push({ x: B.x + dx + x * B.rx * k, y: B.y - up + dy + y * B.ry * k });
         }
         return pts;
@@ -483,6 +565,7 @@ Object.assign(BedroomScene.prototype, {
       wg.fillStyle(0xe2f3ff, 0.8 * a).fillEllipse(x1, y1, 26, 7).fillStyle(0xffffff, 0.85 * a).fillEllipse(x1, y1 - 1, 12, 3);   // 打在水面的水花
       for (let i = 0; i < 6; i++) { const ph = (tt / 240 + i / 6) % 1, ang = i * 1.05; wg.fillStyle(0xe8f6ff, 0.9 * a * (1 - ph)).fillCircle(x1 + Math.cos(ang) * 16 * ph, y1 - 2 - Math.sin(Math.PI * ph) * 9, 1.8); }
     }
+    if (this.sinkTuning) { this.drawSinkTune(); return; }   // 調水槽的時候遊戲先停著
     this.drawTpStrip();
     if (this.level === 'lap' && !this.ended && !this.busy) {     // 坐在主人腿上：警戒值一直快速往上漲，主人也一直看著
       if (!this.onLap) { this.onLap = true; this.alertSys.bump(10, 'lap'); this.owner.lookNow(); this.showToast('主人：「欸？！你怎麼跑上來了？」'); this.hud.float(s.x, s.y - 140, '咚！', '#fffaf3', 30); }

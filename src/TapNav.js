@@ -30,7 +30,7 @@ class TapNav {
       if (!d.drag && Math.abs(p.x - d.x) > 14) { d.drag = true; scene.cameras.main.stopFollow(); }
       if (d.drag) { const cam = scene.cameras.main; cam.scrollX = d.sx - (p.x - d.x) / cam.zoom; }
     });
-    scene.input.on('pointerup', p => { const d = this.down; this.down = null; if (d && !d.drag) this.onTap(p); });
+    scene.input.on('pointerup', p => { const d = this.down; this.down = null; if (scene.sinkTuning) return; if (d && !d.drag) this.onTap(p); });   // 開發版調水槽的時候不走路
   }
 
   /* ---------------- 畫面：潛行按鈕、目的地標記 ---------------- */
