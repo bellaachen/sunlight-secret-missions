@@ -17,6 +17,8 @@
 const LE_LEVEL_ID = () => { const L = window.SSM_LEVEL || {}; return (L.room || 'bed') + '-' + (L.time || 'night'); };   // bed-night／bed-day／bath-night
 const LE_DRAFT_KEY_OF = () => 'sunlight_layout_draft_v2_' + LE_LEVEL_ID();   // v2：舊的 v1 草稿是共用的，不再讀
 const LE_KEYS = ['blockedFloorPolygons', 'walkArea', 'levels', 'zones', 'ownerMission', 'missions'];
+// 自動檢查的問題要到哪一層改
+const LE_FIX_LAYER = msg => /腳邊/.test(msg) ? 'owner' : /觸發範圍/.test(msg) ? 'zones' : 'targets';
 const LE_FONT = '"Zen Maru Gothic", "Noto Sans TC", sans-serif';
 
 class LayoutEditor {
@@ -169,6 +171,9 @@ class LayoutEditor {
     const x = Math.round(p.worldX), y = Math.round(p.worldY);
     // 取最近的把手（中心點優先），避免兩個圈的把手靠太近時抓錯
     const hit = this.handles().map(h => ({ h, d: Math.hypot(h.x - x, h.y - y) - (h.radius ? 0 : 4) })).filter(o => o.d < 16).sort((m, n) => m.d - n.d).map(o => o.h)[0];
+    // 點紅圈（自動檢查發現的問題）：不是把手，改成跳到能修它的圖層（2026-12-08）
+    const pr = !hit && this.problemAt(x, y);
+    if (pr) { const i = this.layers.findIndex(l => l.kind === LE_FIX_LAYER(pr.msg)); if (i >= 0) this.layer = i; return; }
     if (p.rightButtonDown()) {
       if (hit && hit.sh.type === 'poly' && hit.sh.closed && hit.sh.pts.length > 3) {
         this.snapshot(); hit.sh.pts.splice(hit.i, 1); this.changed();
@@ -291,6 +296,8 @@ class LayoutEditor {
   }
 
   /* ---------- 自動檢查 ---------- */
+  problemAt(x, y) { return (this.problems || []).find(pr => Math.hypot(pr.x - x, pr.y - y) < 18); }
+
   footOK(level, x, y) {
     const f = this.cfg.player.foot, s = this.s;
     if (level === 'floor') {
@@ -405,6 +412,8 @@ class LayoutEditor {
       .setColor(probs.length ? '#c0392b' : '#4f8a5b');
     // 座標提示
     if (!this.coord) this.coord = this.s.add.text(0, 0, '', { fontFamily: 'ui-monospace, Menlo, monospace', fontSize: '16px', color: '#ffffff', backgroundColor: '#1d1420cc', padding: { x: 6, y: 3 } }).setDepth(9960);
-    this.coord.setVisible(!this.inPanel(p)).setText(`${Math.round(px)}, ${Math.round(py)}`).setPosition(px + 14, py + 14);
+    const hp = this.problemAt(px, py), fixL = hp && this.layers.find(l => l.kind === LE_FIX_LAYER(hp.msg));   // 滑到紅圈上：說明是什麼問題、去哪一層改
+    this.coord.setVisible(!this.inPanel(p)).setPosition(px + 14, py + 14)
+      .setText(hp ? `⚠ ${hp.msg}${fixL ? `\n點一下 → 到「${this.layers.indexOf(fixL) + 1} ${fixL.name}」改` : ''}` : `${Math.round(px)}, ${Math.round(py)}`);
   }
 }
