@@ -35,3 +35,27 @@ out = im.copy(); out[sel, :3] = np.median(im[225:240, 120:135, :3].reshape(-1, 3
 out[..., :3] = np.where(sel[..., None], cv2.GaussianBlur(out[..., :3], (0, 0), 1.2), out[..., :3])
 cv2.imwrite(B + "frames/laugh.png", out)
 print("ok  crop at", (X0, Y0), "→ 再複製到 assets/bathroom/owner_<動作>.png")
+
+# 牆上的植物：GPT 每張重畫的藤蔓位置都跟底圖差一點，補丁邊緣會看到斷掉／重影的葉子
+# → 左上角（植物垂下來那塊）只留主人的頭髮，其他地方透明，直接露出底圖的植物（2026-12-08）
+import shutil
+RX, RY = 280, 150                                          # 補丁座標：上面這一整條（植物、鏡框、牆磚線）
+for n, *_ in POSES:
+    im = cv2.imread(B + f"frames/{n}.png", cv2.IMREAD_UNCHANGED)
+    hv = cv2.cvtColor(im[..., :3], cv2.COLOR_BGR2HSV).astype(int)
+    hair = ((hv[..., 0] <= 14) & (hv[..., 1] > 150) & (hv[..., 2] < 248)).astype(np.uint8) * 255
+    hair |= ((hv[..., 0] >= 18) & (hv[..., 0] <= 34) & (hv[..., 1] > 140) & (hv[..., 2] > 180)).astype(np.uint8) * 255   # 頭上的「！？」記號
+    hair = cv2.morphologyEx(hair, cv2.MORPH_CLOSE, np.ones((7, 7), np.uint8))
+    k, lab, st, _ = cv2.connectedComponentsWithStats(hair, 8)          # 小碎點（葉子陰影）不算頭髮
+    keep = np.zeros_like(hair)
+    for i in range(1, k):
+        if st[i, 4] >= 60: keep[lab == i] = 255
+    keep = cv2.GaussianBlur(cv2.dilate(keep, np.ones((3, 3), np.uint8)), (0, 0), 1.2).astype(np.float32) / 255
+    w = np.ones(im.shape[:2], np.float32)                  # 1 ＝ 照原本；0 ＝ 只留頭髮
+    w[:RY, :RX] = 0
+    w = cv2.GaussianBlur(w, (0, 0), 10); w[RY + 30:, :] = 1; w[:, RX + 30:] = 1
+    a = im[..., 3].astype(np.float32) / 255
+    im[..., 3] = np.clip(a * np.maximum(w, keep) * 255, 0, 255).astype(np.uint8)
+    cv2.imwrite(B + f"frames/{n}.png", im)
+    shutil.copy(B + f"frames/{n}.png", f"assets/bathroom/owner_{n}.png")
+print("植物那塊改成透明，已複製到 assets/bathroom/")

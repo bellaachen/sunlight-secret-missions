@@ -198,6 +198,13 @@ const SSMShell = (() => {
 #ssm-pause{position:fixed;right:calc(env(safe-area-inset-right,0px) + 10px);top:calc(env(safe-area-inset-top,0px) + 10px);z-index:99;width:46px;height:46px;border-radius:23px;border:0;background:rgba(46,37,56,.9);color:#F4E9DD;display:none;place-items:center;cursor:pointer}
 body.ssm-ingame #ssm-pause{display:grid}
 body.ssm-shell-open{overflow:hidden}
+#ssm-shell.wide:not(.ingame){background:#EFE6DA}
+#ssm-shell.wide #ssm-app{border-radius:32px;box-shadow:0 16px 48px rgba(74,47,32,.22)}
+#ssm-shell.wide.ingame #ssm-app{border-radius:0;box-shadow:none}
+#ssm-shell.wide.ingame .sheet{left:50%;right:auto;bottom:50%;width:420px;transform:translate(-50%,calc(50% + 40px));opacity:0;border-radius:28px;transition:transform .28s cubic-bezier(.2,.8,.2,1),opacity .2s;max-height:90%}
+#ssm-shell.wide.ingame .sheet.on{transform:translate(-50%,50%);opacity:1}
+#ssm-shell.wide.ingame .sheet .grab{display:none}
+#ssm-shell.wide.ingame .res .card{max-width:420px}
 #ssm-shell .ckb.on{background:#D9902F!important;color:#fff!important;border:0!important}
 #ssm-shell .ava .hat.im{left:60.8%;top:-46.2%;width:93.4%;transform:translateX(-50%) rotate(-7deg)}
 #ssm-shell .ava .hat.pt{left:0;top:-34.06%;width:100%;transform:none}
@@ -408,6 +415,21 @@ body.ssm-shell-open{overflow:hidden}
   function fit() {
     if (!app) return;
     const w = innerWidth, h = innerHeight;
+    const wide = w >= 600 && w > h * 0.8;          // 桌機：外層畫面是一支置中的「手機」，上下留白，後面的網頁蓋掉
+    root.classList.toggle('wide', wide);
+    if (mode === 'game') {                           // 遊戲中：外層只剩暫停、結算、提示 → 蓋滿整個視窗，卡片置中
+      const s = Math.min(1.25, Math.max(0.8, Math.min(w / 390, h / 700)));
+      app.style.width = (w / s) + 'px'; app.style.height = (h / s) + 'px';
+      app.style.transform = `scale(${s})`; app.style.marginTop = '0px';
+      return;
+    }
+    app.style.width = '';
+    if (wide) {
+      const pad = 24, s = Math.min(1.25, (h - pad * 2) / 780, w / 430);
+      app.style.height = '780px'; app.style.transform = `scale(${s})`;
+      app.style.marginTop = Math.max(0, (h - 780 * s) / 2) + 'px';
+      return;
+    }
     const s = Math.min(w / 390, h / 700, 1.25);
     const H = Math.max(700, Math.min(h / s, 932));
     app.style.height = H + 'px'; app.style.transform = `scale(${s})`;
@@ -629,6 +651,7 @@ body.ssm-shell-open{overflow:hidden}
       'go-level'() {
         const key = ROOMS.find(r => r.id === S.room)[S.time];
         if (!key) return toast('這一關還在製作中');
+        if (window.SSM_PUBLIC) return startLevel(key);   // 正式版不跳任務說明：進關卡的讀取畫面已經有說明
         briefSheet(key, () => startLevel(key));
       },
       login() { loginSheet(); },
@@ -669,6 +692,7 @@ body.ssm-shell-open{overflow:hidden}
   function enterGame() {
     mode = 'game'; root.classList.add('ingame');
     document.body.classList.remove('ssm-shell-open'); document.body.classList.add('ssm-ingame');
+    fit();
   }
   const scene = () => window.__game && window.__game.scene.getScene('BedroomScene');
   function pauseGame() {
@@ -730,7 +754,7 @@ body.ssm-shell-open{overflow:hidden}
       }, 350 + idx * 260); });
     }
     $('#ssm-res', root).classList.add('on');
-    $('#r-again', card).onclick = () => { $('#ssm-res', root).classList.remove('on'); briefSheet(key, restart); };
+    $('#r-again', card).onclick = () => { $('#ssm-res', root).classList.remove('on'); if (window.SSM_PUBLIC) restart(); else briefSheet(key, restart); };
     $('#r-out', card).onclick = () => toLevels();
   }
 
