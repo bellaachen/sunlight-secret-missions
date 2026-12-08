@@ -29,7 +29,7 @@ class LayoutEditor {
       if (!raw) {                                              // 舊的共用草稿（v1）：看裡面的任務是哪一關的，只給那一關用一次
         const old = localStorage.getItem('sunlight_layout_draft_v1');
         const m = old && ((JSON.parse(old).cfg.missions || [])[0] || {}).id;
-        const lv = { feet_nap: 'bed-night', sun_nap: 'bed-day', bath_nap: 'bath-night' }[m];
+        const lv = { feet_nap: 'bed-night', sun_nap: 'bed-day', bath_nap: 'bath-night', bath_day_nap: 'bath-day' }[m];
         if (lv === LE_LEVEL_ID()) { const d = JSON.parse(old); d.level = lv; raw = JSON.stringify(d); localStorage.setItem(LE_DRAFT_KEY_OF(), raw); localStorage.removeItem('sunlight_layout_draft_v1'); }
       }
       if (!raw) return false;

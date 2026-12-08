@@ -221,7 +221,7 @@ class DayAlert extends Phaser.Events.EventEmitter {
     if (window.SSM_DEV && P.prd) {
       // PRD v1.0：走動（或正在搗蛋）安全 +3／預告 +10／看過來 +35（看過來的前 0.3 秒不算）；停著 1 秒後每秒 −8，看過來時不降
       const Q = P.prd, o = this.owner, act = ctx.moving || ctx.busy;
-      const phase = o.watching ? 'look' : o.state === 'pause' ? 'warn' : 'safe';
+      const phase = o.phase ? o.phase() : o.watching ? 'look' : o.state === 'pause' ? 'warn' : 'safe';   // 浴室・白天的主人自己算（鏡子）
       this.lookT = phase === 'look' ? (this.lookT || 0) + dt : 0;
       if (act) {
         this.stillT = 0;

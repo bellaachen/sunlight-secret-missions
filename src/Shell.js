@@ -262,9 +262,13 @@ body.ssm-shell-open{overflow:hidden}
     bonus: '', reward: 'straw', nap: '在浴室踏墊上睡著',
     tasks: ['把捲筒衛生紙撥下來', '打開洗手台的水龍頭', '把牙刷撥進洗手台', '把小鴨子撈出來', '把浴巾扯下來', '用超大貓砂盆上廁所'],
     tip: '主人笑出來、或水龍頭開著的時候，聲音會被蓋過去，那時候搗蛋最安全。' };
+  LEVELS['bath-day'] = { name: '浴室・白天', time: 'day', room: 'bath', main: '在浴室踏墊上睡著', who: '主人早上站在洗手台前刷牙',
+    bonus: '', reward: 'straw', nap: '在浴室踏墊上睡著',
+    tasks: ['把捲筒衛生紙撥下來', '把漱口杯撥到地上', '撲主人的腳跟', '在空浴缸裡打滾', '把浴巾扯下來', '用超大貓砂盆上廁所'],
+    tip: '主人照鏡子的時候，鏡子照得到的地板會亮起來，先躲到外面；她彎腰漱口時最安全。' };
   const ROOMS = [
     { id: 'bed', name: '臥室', night: 'bed-night', day: 'bed-day' },
-    { id: 'bath', name: '浴室', night: 'bath-night' }, { id: 'living', name: '客廳' }, { id: 'kitchen', name: '廚房' },
+    { id: 'bath', name: '浴室', night: 'bath-night', day: 'bath-day' }, { id: 'living', name: '客廳' }, { id: 'kitchen', name: '廚房' },
   ];
   const TOTAL = 8;
   const CONDS = [
@@ -723,8 +727,8 @@ body.ssm-shell-open{overflow:hidden}
 
   /** 遊戲結束（MissionHUD 的結算改走這裡） */
   // 被發現時的主人大頭特寫（每關一張，GPT 畫的；references/caught_*）
-  const CAUGHT = { 'bed-night': 'assets/ui/caught_bed-night.webp', 'bed-day': 'assets/ui/caught_bed-day.webp', 'bath-night': 'assets/ui/caught_bath-night.webp' };
-  const CAUGHT_SAY = { 'bed-night': '……你在幹嘛？', 'bath-night': '咦？！你在做什麼！', 'bed-day': '喂！不要鬧！' };
+  const CAUGHT = { 'bed-night': 'assets/ui/caught_bed-night.webp', 'bed-day': 'assets/ui/caught_bed-day.webp', 'bath-night': 'assets/ui/caught_bath-night.webp', 'bath-day': 'assets/ui/caught_bath-day.webp' };
+  const CAUGHT_SAY = { 'bed-night': '……你在幹嘛？', 'bath-night': '咦？！你在做什麼！', 'bath-day': '欸？！你在鏡子裡做什麼！', 'bed-day': '喂！不要鬧！' };
   function result(win) {
     const s = scene(); if (!s || !level) return;
     const c = cur(), key = level.key, lv = LEVELS[key];
