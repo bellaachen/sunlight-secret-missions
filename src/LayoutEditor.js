@@ -35,7 +35,9 @@ class LayoutEditor {
       if (!raw) return false;
       const d = JSON.parse(raw);
       if (d.basedOn !== cfg.version || d.level !== LE_LEVEL_ID()) return false;   // 只套用同一關存的草稿
-      const D = d.cfg;
+      const D = d.cfg, skip = cfg.draftSkip && (d.savedAt || 0) < cfg.draftSkip.before ? cfg.draftSkip : { levels: [], zones: [] };   // 程式改過的東西：比改之前存的草稿不套用這幾項
+      if (D.levels) skip.levels.forEach(k => delete D.levels[k]);
+      if (D.zones) D.zones = D.zones.filter(z => !skip.zones.includes(z.id));
       ['blockedFloorPolygons', 'walkArea', 'ownerMission'].forEach(k => { if (D[k] !== undefined) cfg[k] = D[k]; });
       // 平台、觸發範圍：草稿有的用草稿；程式新加的（草稿裡沒有）照樣留著；程式已經拿掉的就不放回來
       if (D.levels) cfg.levels = Object.fromEntries(Object.entries(cfg.levels).map(([k, v]) => [k, D.levels[k] || v]));

@@ -74,9 +74,13 @@ const BATH_HEEL = { x: 388, y: 712 };               // 主人的腳跟（撲這�
 const BATH_HEEL_BUMP = 15;                           // 撲腳跟：警戒值一次 +15（夜晚跳到腿上是 +10）
 const BATH_HEEL_MS = 1400;                           // 主人被咬、低頭看腳的時間
 // 浴缸裡（白天）：腳踩的地方在浴缸前緣後面一點 → 下半身被浴缸擋住
-// 浴缸邊緣（白天）：靠牆那一邊的後緣
-const BATH_TUB_RIM = [[1110, 374], [1200, 366], [1300, 382], [1400, 411], [1515, 440], [1515, 456], [1400, 427], [1300, 398], [1200, 383], [1110, 392]];
-const BATH_TUB_IN = [[1190, 458], [1300, 496], [1400, 531], [1520, 560], [1520, 585], [1400, 555], [1300, 520], [1190, 482]];
+// 浴缸邊緣（白天，Bella 2026-12-08 畫的紅線）：後緣＋前緣，兩端接起來是一圈；中間（浴缸裡）不能走
+const BATH_TUB_RIM = [[1110, 366], [1200, 358], [1300, 374], [1400, 403], [1515, 432], [1600, 462], [1650, 500], [1640, 560], [1560, 590], [1450, 578], [1350, 536], [1250, 500], [1160, 470], [1110, 446]];
+const BATH_TUB_HOLE = [[1160, 398], [1300, 400], [1420, 430], [1560, 470], [1600, 520], [1540, 556], [1450, 546], [1350, 506], [1250, 474], [1160, 446]];
+// 浴缸裡（綠圈）：阿光的位置在浴缸中間；畫的時候整隻往下沉到浴缸前緣後面（下半身被擋住，有深度）
+const BATH_TUB_IN = [[1180, 410], [1300, 412], [1420, 440], [1550, 480], [1570, 520], [1500, 535], [1400, 505], [1300, 475], [1200, 448]];
+const BATH_TUB_LIP = [[1100, 425], [1170, 446], [1250, 476], [1350, 506], [1450, 548], [1550, 560], [1620, 540], [1680, 520]];   // 浴缸前緣的上沿
+const bathTubLip = x => { const L = BATH_TUB_LIP; for (let i = 1; i < L.length; i++) if (x <= L[i][0]) { const [x0, y0] = L[i - 1], [x1, y1] = L[i]; return y0 + (y1 - y0) * (x - x0) / (x1 - x0); } return L[L.length - 1][1]; };
 const BATH_TUB_FRONT = { x: 1135, y: 434 };        // 浴缸前面（tub_front_day.png）：阿光在浴缸裡時蓋在他前面
 const BATH_PLANT = { sprite: [54, 128, 114, 241], patch: [42, 116] };   // 架子上的盆栽（tools/build_bath_day.py）
 const BATH_DAY_FEET = [[300, 694], [452, 676], [458, 718], [304, 732]];   // 主人站的地方（地板上不能走）
@@ -126,26 +130,25 @@ function ssmBathDayLayout(cfg) {
   //   tub_in 浴缸裡：白天沒水，整隻跳進去，下半身被浴缸前面擋住（有深度）
   const T = cfg.levels.tub;
   T.label = '浴缸邊緣'; T.jumpLabel = '跳上浴缸邊緣'; T.land = { x: 1182, y: 765 };
-  T.walk = { polygon: BATH_TUB_RIM, blocked: [], refOffset: 260 };
-  T.tapArea = [[1100, 355], [1300, 365], [1535, 420], [1535, 468], [1300, 408], [1100, 402]];
-  T.tapLine = [[1120, 382], [1510, 448]];
-  T.exitTarget = { tub_in: { x: 1350, y: 525 } };
-  const levels = {};                                  // 「浴缸裡」接在「浴缸邊緣」後面（圖層順序）
+  T.walk = { polygon: BATH_TUB_RIM, blocked: [BATH_TUB_HOLE], refOffset: 260 };
+  T.tapArea = [[1100, 350], [1660, 480], [1660, 600], [1100, 480]];
+  T.tapLine = [[1250, 490], [1450, 565]];
+  T.exitTarget = { tub_in: { x: 1350, y: 465 } };
+  const levels = {};                                  // 「浴缸裡」放在「浴缸邊緣」前面：點浴缸中間＝跳進去
   for (const [k, v] of Object.entries(cfg.levels)) {
-    levels[k] = v;
     if (k === 'tub') levels.tub_in = { label: '浴缸裡', jumpLabel: '跳進浴缸裡', land: { x: 1182, y: 765 },
-      walk: { polygon: BATH_TUB_IN, blocked: [], refOffset: 250 },
-      tapArea: [[1100, 395], [1300, 402], [1640, 505], [1640, 565], [1450, 548], [1350, 508], [1250, 478], [1120, 442]],
-      tapLine: [[1200, 470], [1510, 565]] };
+      walk: { polygon: BATH_TUB_IN, blocked: [], refOffset: 300 },
+      tapArea: BATH_TUB_HOLE, tapLine: [[1250, 450], [1500, 515]] };
+    levels[k] = v;
   }
   cfg.levels = levels;
   const tz = cfg.zones.find(z => z.id === 'tub');     // 從地板：直接跳進浴缸裡
-  if (tz) { tz.label = '跳進空浴缸'; tz.level = 'tub_in'; tz.target = [{ x: 1300, y: 508 }, { x: 1400, y: 543 }]; }
+  if (tz) { tz.label = '跳進空浴缸'; tz.level = 'tub_in'; tz.target = [{ x: 1300, y: 450 }, { x: 1400, y: 480 }]; }
   cfg.platforms.floor.exits = cfg.platforms.floor.exits.map(e => e === 'tub' ? 'tub_in' : e);
   cfg.platforms.tub = { exits: ['tub_in', 'floor'] };
   cfg.platforms.tub_in = { exits: ['floor'] };
-  cfg.zones.push({ id: 'tub_rim', type: 'jump', label: '跳上浴缸邊緣', point: { x: 1300, y: 390 }, radius: 50, requires: ['tub_in'],
-    approachFrom: { tub_in: { x: 1350, y: 525, radius: 220 } }, target: { x: 1300, y: 390 }, level: 'tub' });
+  cfg.zones.push({ id: 'tub_rim', type: 'jump', label: '跳上浴缸邊緣', point: { x: 1300, y: 388 }, radius: 50, requires: ['tub_in'],
+    approachFrom: { tub_in: { x: 1350, y: 465, radius: 220 } }, target: { x: 1300, y: 388 }, level: 'tub' });
   // 馬桶蓋、水箱、窗台：新的平台（主人沒坐在馬桶上）
   Object.assign(cfg.levels, {
     toilet: { label: '馬桶蓋上', jumpLabel: '跳回馬桶蓋', land: { x: 190, y: 782 },
@@ -182,12 +185,14 @@ function ssmBathDayLayout(cfg) {
       approachFrom: { tank: { x: 110, y: 420, radius: 80 } }, target: { x: 165, y: 208 }, level: 'shelf' },
     { id: 'bath_plant', type: 'interact', bonus: 'plant', label: '把盆栽撥下來', point: { x: 115, y: 175 }, radius: 50,
       requires: ['shelf'], approachFrom: { shelf: { x: 165, y: 208, radius: 70 } } });
-  cfg.version = (cfg.version || '') + '|bath-day-3';   // 浴室・白天的平台改過：舊的編輯草稿不套用
+  cfg.version = (cfg.version || '') + '|bath-day-3';
+  // 浴缸照 Bella 2026-12-08 畫的重做（邊緣一圈、浴缸裡在中間）：編輯草稿裡舊的浴缸設定不套用，其他她調過的照樣留著
+  cfg.draftSkip = { levels: ['tub', 'tub_in'], zones: ['tub', 'tub_rim', 'bath_tub'], before: Date.parse('2026-12-08T13:25:00Z') };
   cfg.zones.push(
     { id: 'bath_heel', type: 'interact', bonus: 'heel', label: '撲主人的腳跟', point: { x: BATH_HEEL.x, y: BATH_HEEL.y }, radius: 52,
       requires: ['floor'], approachFrom: { floor: { x: 392, y: 772, radius: 52 } } },
-    { id: 'bath_tub', type: 'interact', bonus: 'tub', label: '在空浴缸裡打滾', point: { x: 1380, y: 505 }, radius: 55,
-      requires: ['tub_in'], approachFrom: { tub_in: { x: 1350, y: 525, radius: 260 } } });
+    { id: 'bath_tub', type: 'interact', bonus: 'tub', label: '在空浴缸裡打滾', point: { x: 1420, y: 470 }, radius: 45,
+      requires: ['tub_in'], approachFrom: { tub_in: { x: 1350, y: 465, radius: 260 } } });
 }
 
 /** 選了浴室：把房間圖、場景設定換成浴室（Phaser 建立之前呼叫） */
@@ -723,7 +728,7 @@ Object.assign(BedroomScene.prototype, {
         if (!this.textures.exists('sun_roll')) { this.time.delayedCall(1200, done); return true; }
         if (!this.anims.exists('sun_roll'))
           this.anims.create({ key: 'sun_roll', frames: this.anims.generateFrameNumbers('sun_roll', { frames: [2, 0, 1, 0, 2, 3, 4, 3, 2, 0, 1, 0, 2, 3, 4, 3, 2, 5] }), frameRate: 7, repeat: 0 });
-        const r = this.add.sprite(s.x, s.y + 4, 'sun_roll', 2).setOrigin(0.5, 241 / 256).setScale(s.scaleY * 0.79).setDepth(s.depth);
+        const r = this.add.sprite(s.x, s.y + (this.tubSink || 0) + 4, 'sun_roll', 2).setOrigin(0.5, 241 / 256).setScale(s.scaleY * 0.79).setDepth(s.depth);
         s.setVisible(false);
         r.play('sun_roll');
         this.time.delayedCall(1300, () => { this.bathNoise(P, s.x, s.y - 90, '咚咚！'); window.SSMAudio && SSMAudio.sfx('land'); });
@@ -862,9 +867,14 @@ Object.assign(BedroomScene.prototype, {
     if (this.bathDay) {
       this.updateMirror();
       // 在浴缸裡：浴缸前面那片蓋在阿光前面（下半身被擋住）；不在浴缸裡就不用
-      const inTub = this.level === 'tub_in';
-      this.tubFront.setVisible(inTub);
-      if (inTub) this.tubFront.setDepth(this.cat.sprite.depth + 0.5);
+      const inTub = this.level === 'tub_in', cs = this.cat.sprite;
+      const want = inTub && !this.busy ? Math.max(0, bathTubLip(cs.x) + 34 - cs.y) : 0;
+      this.tubSink = Phaser.Math.Linear(this.tubSink || 0, want, 0.25);
+      if (this.tubSink < 0.5 && !inTub) this.tubSink = 0;
+      cs.setOrigin(0.5, 1 - this.tubSink / Math.max(1, cs.displayHeight));
+      if (inTub) { this.cat.shadow.setVisible(false); this.tubShadowOff = true; } else if (this.tubShadowOff) { this.cat.shadow.setVisible(true); this.tubShadowOff = false; }
+      this.tubFront.setVisible(inTub || this.tubSink > 0);
+      if (inTub || this.tubSink > 0) this.tubFront.setDepth(cs.depth + 0.5);
     }
     if (this.level === 'lap' && !this.ended && !this.busy) {     // 坐在主人腿上：警戒值一直快速往上漲，主人也一直看著
       if (!this.onLap) { this.onLap = true; this.alertSys.bump(10, 'lap'); this.owner.lookNow(); this.showToast('主人：「欸？！你怎麼跑上來了？」'); this.hud.float(s.x, s.y - 140, '咚！', '#fffaf3', 30); }
