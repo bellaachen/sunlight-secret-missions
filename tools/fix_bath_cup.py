@@ -1,20 +1,20 @@
-"""漱口杯＋牙刷重新摳（2026-12-08）：之前的 sprite 帶到後面的牆和鏡框，撥下去時鏡框會跟著飛、牆上缺一塊
+"""漱口杯＋牙刷重新摳（2026-12-08；v2 背景只有一支牙刷）：之前的 sprite 帶到後面的牆和鏡框，撥下去時鏡框會跟著飛、牆上缺一塊
 只留杯子、牙刷（白、藍、黃），補丁也只蓋這些地方 → 鏡框不會被裁到
 用法：python3 tools/fix_bath_cup.py（會改 assets/bathroom/sprite_cup.png、patch_cup.png、props.json）"""
 import cv2, numpy as np, json
 B = "assets/bathroom/"
 room = cv2.imread(B + "bath_full.webp")
 H, S, V = [c.astype(int) for c in cv2.split(cv2.cvtColor(room, cv2.COLOR_BGR2HSV))]
-poly = np.array([(480, 337), (484, 325), (477, 296), (481, 280), (503, 282), (502, 324), (507, 318), (512, 280), (534, 282), (532, 302), (518, 331), (521, 338), (520, 380), (482, 380)], np.int32)
+poly = np.array([(486, 336), (502, 298), (524, 298), (522, 336), (521, 383), (486, 383)], np.int32)
 inside = np.zeros(room.shape[:2], np.uint8); cv2.fillPoly(inside, [poly], 1)
-body = np.zeros_like(inside); body[337:380, 488:517] = 1                        # 杯身整塊
+body = np.zeros_like(inside); body[340:381, 490:518] = 1                        # 杯身整塊
 blue = (H >= 85) & (H <= 120) & (S > 28)                                         # 牙刷頭、刷毛
 yellow = (H >= 17) & (H <= 36) & (S > 70) & (V > 120)                           # 牙刷柄
 white = (S < 45) & (V > 215); white[338:] = False                                # 刷毛、杯口（下面是檯面，不要）
 frame = (H <= 13) & (S > 170)                                                    # 鏡框（不要）
 obj = (inside > 0) & ((body > 0) | blue | yellow | white) & ~frame
 obj = obj.astype(np.uint8) * 255
-for a, b in [((490, 318), (495, 342)), ((519, 319), (511, 342))]:              # 牙刷柄（頸部顏色接近牆，用畫的補上）
+for a, b in [((515, 314), (508, 341))]:              # 牙刷柄（頸部顏色接近牆，用畫的補上）
     cv2.line(obj, a, b, 255, 5)
 obj = cv2.morphologyEx(obj, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
 obj = cv2.morphologyEx(obj, cv2.MORPH_OPEN, np.ones((2, 2), np.uint8))

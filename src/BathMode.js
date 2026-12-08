@@ -16,7 +16,7 @@
 
 const BATH_PROPS = {        // tools/build_bath_props.py → assets/bathroom/props.json
   tp: { sprite: [197, 453, 55, 70], patch: [184, 440] },
-  cup: { sprite: [481, 306, 49, 75], patch: [470, 295] },          // tools/fix_bath_cup.py（只留杯子和牙刷，不帶到鏡框、窗框）
+  cup: { sprite: [491, 304, 30, 78], patch: [480, 293] },          // tools/fix_bath_cup.py（只留杯子和牙刷，不帶到鏡框、窗框）
   duck: { sprite: [1507, 470, 76, 79], patch: [1486, 455] },
   towel: { pos: [1437, 404], size: [162, 313], bar: [[1452, 414], [1588, 451]], mounts: [1430, 394] },   // 米色浴巾（GPT：references/bathroom/gpt_towel_beige.png）
   litterFront: [636, 516],
