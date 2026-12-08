@@ -5,6 +5,7 @@
  *   bgm_title.mp3   Sun Light's Secret Mission   標題／選貓／選關
  *   bgm_night.mp3   Tiny Trouble Tread           臥室・夜晚
  *   bgm_day.mp3     A Little Sunshine            臥室・白天
+ *   bgm_bath_day.mp3 Fizzy Garden Waltz          浴室・白天
  *   amb_snore.mp3   主人睡覺的呼吸聲（夜晚，主人還睡得熟時循環）
  *   amb_alert.mp3   警戒值 85 以上還在上升時循環（停止上升約 0.8 秒後淡出）
  *   sfx_purr_1/2    呼嚕（阿光睡著時循環，兩段輪流）
@@ -14,6 +15,7 @@
  *   sfx_fall_light  小東西掉下去（筆筒）
  *   sfx_tissue      抽一張衛生紙
  *   sfx_land        阿光跳下來落地（鑽進貓窩小聲一點）
+ *   sfx_litter      在貓砂盆裡撥沙（原檔 10 秒剪成 2.8 秒：references/audio/litter_dig_original.mp3）
  *   sfx_lamp.mp3    檯燈倒下
  *
  * 瀏覽器規定要先點一下畫面才能出聲：還不能播的會先記著，第一次點擊／按鍵時補播。
@@ -22,11 +24,11 @@
 const SSMAudio = (() => {
   const BASE = 'assets/audio/';
   const FILES = {
-    title: 'bgm_title.mp3', night: 'bgm_night.mp3', day: 'bgm_day.mp3',
+    title: 'bgm_title.mp3', night: 'bgm_night.mp3', day: 'bgm_day.mp3', bath_day: 'bgm_bath_day.mp3', litter: 'sfx_litter.mp3',
     alert: 'amb_alert.mp3', snore: 'amb_snore.mp3', cup: 'sfx_cup.mp3', lamp: 'sfx_lamp.mp3', fall: 'sfx_fall_light.mp3', tissue: 'sfx_tissue.mp3', land: 'sfx_land.mp3', purr1: 'sfx_purr_1.mp3', purr2: 'sfx_purr_2.mp3',
     meow_sunlight: 'meow_sunlight.mp3', meow_tuxedo: 'meow_tuxedo.mp3', meow_calico: 'meow_calico.mp3', meow_orange: 'meow_orange.mp3', clear: 'sfx_clear.mp3',
   };
-  const VOL = { bgm: 0.32, alert: 0.4, snore: 0.25, cup: 0.8, lamp: 0.8, fall: 0.8, tissue: 0.7, land: 0.55, purr: 0.55, meow_sunlight: 0.7, meow_tuxedo: 0.7, meow_calico: 0.7, meow_orange: 0.7, clear: 0.8 };
+  const VOL = { bgm: 0.32, alert: 0.4, snore: 0.25, cup: 0.8, lamp: 0.8, fall: 0.8, tissue: 0.7, land: 0.3, litter: 0.75, purr: 0.55, meow_sunlight: 0.7, meow_tuxedo: 0.7, meow_calico: 0.7, meow_orange: 0.7, clear: 0.8 };
   const KEY = 'ssm_sound';
 
   let muted = false;

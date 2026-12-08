@@ -76,3 +76,48 @@ lx, ly = 636, 516
 lf[..., :3] = room[ly:ly + lf.shape[0], lx:lx + lf.shape[1]]
 cv2.imwrite(B + "litter_front_day.png", lf)
 print("ok")
+
+# ---------- 盆栽（白天：可以從水箱跳上去撥下來）----------
+Hh, S, V = [c.astype(int) for c in cv2.split(cv2.cvtColor(room, cv2.COLOR_BGR2HSV))]
+box = np.zeros(room.shape[:2], bool); box[112:378, 40:192] = True
+green = (Hh >= 17) & (Hh <= 38) & (S > 120)
+dark = (V < 75) & ~((Hh >= 6) & (Hh <= 14) & (S > 190))           # 葉子的深色描邊（不是木頭架子）
+pot = np.zeros(room.shape[:2], np.uint8)
+cv2.fillPoly(pot, [np.array([(86, 176), (146, 176), (143, 205), (133, 212), (96, 212), (88, 204)], np.int32)], 1)
+pm = (((green | dark) & box) | (pot > 0)).astype(np.uint8) * 255
+pm = cv2.morphologyEx(pm, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
+k, lab, st, _ = cv2.connectedComponentsWithStats(pm, 8)
+keepc = np.zeros_like(pm)
+for i in range(1, k):
+    if st[i, cv2.CC_STAT_AREA] > 40: keepc[lab == i] = 255
+x, y, w, h = cv2.boundingRect(keepc)
+spr = cv2.cvtColor(room, cv2.COLOR_BGR2BGRA); spr[..., 3] = cv2.GaussianBlur(keepc, (0, 0), 0.8)
+cv2.imwrite(B + "sprite_plant_day.png", spr[y:y + h, x:x + w])
+hole = cv2.dilate(keepc, np.ones((9, 9), np.uint8))
+# 補牆：每一列在洞的左右兩邊找最近的牆／架子顏色，橫著內插（架子是橫的、牆是平的，比 inpaint 不會把架子的橘色往上抹）
+src = room.astype(np.float32).copy()
+for yy in range(H):
+    xs = np.nonzero(hole[yy])[0]
+    if not len(xs): continue
+    run = np.split(xs, np.nonzero(np.diff(xs) > 1)[0] + 1)
+    for r in run:
+        a, b = max(r[0] - 2, 0), min(r[-1] + 2, W - 1)
+        ca, cb = src[yy, max(a - 3, 0):a + 1].mean(0), src[yy, b:b + 4].mean(0)
+        t = np.linspace(0, 1, b - a + 1)[:, None]
+        src[yy, a:b + 1] = ca * (1 - t) + cb * t
+soft = cv2.GaussianBlur(src, (0, 0), sigmaX=3, sigmaY=9)            # 牆的部分：再上下抹勻，去掉橫條紋（架子那幾列不抹）
+wallrows = np.ones((H, 1, 1), np.float32); wallrows[200:224] = 0
+src = cv2.GaussianBlur(src, (0, 0), 1.2) * (1 - wallrows) + soft * wallrows
+src = np.clip(src, 0, 255).astype(np.uint8)
+fx, fy, fw, fh = cv2.boundingRect(hole); P = (fx - 8, fy - 8, fx + fw + 8, fy + fh + 8)
+pt = cv2.cvtColor(src, cv2.COLOR_BGR2BGRA); pt[..., 3] = cv2.GaussianBlur(hole, (0, 0), 2.5)
+cv2.imwrite(B + "patch_plant_day.png", pt[P[1]:P[3], P[0]:P[2]])
+print("plant_day", {"sprite": [x, y, w, h], "patch": [P[0], P[1]]})
+
+# ---------- 浴缸前面（前緣＋外側）：阿光在浴缸裡時蓋在他前面 ----------
+TUB = np.array([(1135, 434), (1250, 472), (1350, 502), (1450, 544), (1550, 557), (1600, 548), (1672, 520), (1672, 950), (1145, 655)], np.int32)
+tm = np.zeros(room.shape[:2], np.uint8); cv2.fillPoly(tm, [TUB], 255)
+tx, ty, tw, th = cv2.boundingRect(TUB)
+tf = cv2.cvtColor(room, cv2.COLOR_BGR2BGRA); tf[..., 3] = cv2.GaussianBlur(tm, (0, 0), 1.2)
+cv2.imwrite(B + "tub_front_day.png", tf[ty:ty + th, tx:min(tx + tw, W)])
+print("tub_front_day", [tx, ty])

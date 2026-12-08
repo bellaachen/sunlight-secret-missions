@@ -749,7 +749,7 @@ class BedroomScene extends Phaser.Scene {
   /* ---------- 聲音：背景音樂、警戒值上升音效、通關音效、失敗音樂變小聲 ---------- */
   updateAudio() {
     const A = window.SSMAudio; if (!A || !this.missionMgr || !this.alertSys) return;
-    A.bgm(this.day ? 'day' : 'night', 1500);
+    A.bgm(this.bath && this.bathDay ? 'bath_day' : this.day ? 'day' : 'night', 1500);
     const st = this.missionMgr.state;
     // 警戒值有在上升（持續增加或被 bump）→ 記下時間；停止上升 0.8 秒後淡出
     const v = this.alertSys.value, now = this.time.now;
