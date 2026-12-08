@@ -71,63 +71,12 @@ function ssmApplyBath() {
   if (!B) return false;
   B.images.bedroom_full = 'assets/bathroom/bath_full.webp';
   const cfg = B.config = JSON.parse(JSON.stringify(B.config));
-  cfg.player.spawn = { x: 560, y: 810 };
-  cfg.walkArea = { minX: 12, maxX: 1660, maxY: 934, wallLines: [
-    [[0, 712], [945, 562]],          // 後牆
-    [[945, 562], [1145, 655]],       // 淋浴間左邊的玻璃（門開著，但地板上走不進去，要跳）
-    [[1145, 655], [1672, 950]],      // 淋浴間前面的玻璃
-  ] };
-  cfg.blockedFloorPolygons = [
-    [[0, 600], [245, 605], [250, 745], [150, 775], [0, 745]],                       // 馬桶＋主人的腳
-    [[250, 640], [628, 585], [632, 632], [300, 694], [250, 686]],                   // 洗手台櫃子
-    [[630, 505], [935, 470], [938, 592], [885, 612], [700, 624], [636, 606]],       // 貓砂盆
-    [[1034, 732], [1138, 646], [1150, 658], [1046, 744]],                           // 開著的玻璃門（下緣留空，不然阿光會卡在門角）
-  ];
+  // 碰撞、平台、觸發範圍、落點：src/BathLayout.js（Bella 在編輯模式調好的）
+  const LAY = JSON.parse(JSON.stringify(BATH_LAYOUT));
+  cfg.player.spawn = LAY.spawn;
+  ['walkArea', 'blockedFloorPolygons', 'levels', 'platforms', 'zones'].forEach(k => { cfg[k] = LAY[k]; });
   cfg.occluders = [];
   cfg.lockedHints = [];
-  // 平台：洗手台檯面、浴缸邊緣（可以走）、貓砂盆（坐進去）
-  cfg.levels = ({                                   // 臥室的平台（床、書桌⋯）全部拿掉
-    floor: { label: '地板' },
-    sink: { label: '洗手台', jumpLabel: '跳回洗手台', land: { x: 470, y: 740 },
-      walk: { polygon: [[256, 448], [622, 400], [614, 372], [266, 412]], blocked: [], refOffset: 285 },
-      tapArea: [[250, 395], [632, 345], [634, 640], [250, 690]], tapLine: [[268, 429], [612, 386]] },
-    tub: { label: '浴缸邊緣', jumpLabel: '跳回浴缸', land: { x: 975, y: 690 },
-      walk: { polygon: [[1090, 455], [1630, 587], [1630, 611], [1090, 479]], blocked: [], refOffset: 230 },
-      tapArea: [[1060, 380], [1665, 500], [1665, 790], [1150, 640], [1060, 560]], tapLine: [[1100, 470], [1620, 596]] },
-    litter: { label: '貓砂盆', land: { x: 785, y: 672 }, refY: 615, jumpLabel: '跳進貓砂盆' },
-    lap: { label: '主人腿上', land: { x: 230, y: 800 }, refY: 690, jumpLabel: '跳到主人腿上' },   // 跳上主人的腿：警戒值漲很快
-  });
-  cfg.platforms = { floor: { exits: ['sink', 'tub', 'litter', 'lap'] }, sink: { exits: ['floor'] }, tub: { exits: ['floor'] }, litter: { exits: ['floor'] }, lap: { exits: ['floor'] } };
-  cfg.zones = [
-    // 跳上去的地方：沿著家具前面一整排都可以跳（走到最近的那一點就跳，落在正上方）
-    { id: 'sink', type: 'jump', label: '跳上洗手台', point: { x: 440, y: 420 }, radius: 60, requires: ['floor'],
-      approach: [300, 370, 440, 510, 580].map(x => ({ x, y: 742 - (x - 300) * 0.155, radius: 80 })),
-      target: [300, 370, 440, 510, 580].map(x => ({ x, y: 425 - (x - 300) * 0.125 })), level: 'sink' },
-    // 浴缸：淋浴間有玻璃擋著，只能從開著的門口跳進去（門口前面一大塊都算）
-    { id: 'tub', type: 'jump', label: '跳上浴缸邊緣', point: { x: 1300, y: 500 }, radius: 60, requires: ['floor'],
-      approach: [{ x: 975, y: 650, radius: 95 }, { x: 1010, y: 705, radius: 80 }, { x: 930, y: 640, radius: 80 },
-        { x: 1110, y: 700, radius: 75 }, { x: 1200, y: 735, radius: 85 }, { x: 1290, y: 762, radius: 72 }, { x: 1215, y: 805, radius: 55 }],   // 整塊踏墊都能跳
-      target: [{ x: 1120, y: 474 }, { x: 1160, y: 484 }], level: 'tub' },
-    { id: 'litter', type: 'enter', label: '跳進貓砂盆', point: { x: 785, y: 560 }, radius: 70, requires: ['floor'],
-      approach: [{ x: 700, y: 668, radius: 75 }, { x: 785, y: 668, radius: 75 }, { x: 880, y: 650, radius: 75 }, { x: 960, y: 590, radius: 60 }],
-      target: [{ x: 740, y: 552 }, { x: 788, y: 548 }, { x: 840, y: 540 }], level: 'litter' },
-    // 主人的腿：從馬桶前面的地板跳上去（坐在她腿上，她一定會發現）
-    { id: 'lap', type: 'jump', label: '跳到主人腿上', point: { x: BATH_LAP.x, y: BATH_LAP.y }, radius: 95, requires: ['floor'],
-      approach: [{ x: 110, y: 815, radius: 70 }, { x: 200, y: 800, radius: 70 }, { x: 272, y: 772, radius: 55 }],
-      target: [{ x: BATH_LAP.x, y: BATH_LAP.y }], level: 'lap' },
-    { id: 'bath_tp', type: 'interact', bonus: 'tp', label: '把捲筒衛生紙撥下來', point: { x: 228, y: 488 }, radius: 40,
-      requires: ['floor', 'sink'], approachFrom: { floor: { x: 272, y: 716, radius: 45 }, sink: { x: 278, y: 440, radius: 40 } } },
-    { id: 'bath_faucet', type: 'interact', bonus: 'faucet', label: '打開水龍頭', point: { x: 334, y: 345 }, radius: 40,
-      requires: ['sink'], approachFrom: { sink: { x: 350, y: 432, radius: 40 } } },
-    { id: 'bath_cup', type: 'interact', bonus: 'brush', label: '把牙刷撥進洗手台', point: { x: 502, y: 340 }, radius: 42,
-      requires: ['sink'], approachFrom: { sink: { x: 530, y: 410, radius: 40 } } },
-    { id: 'bath_duck', type: 'interact', bonus: 'duck', label: '把小鴨子撈出來', point: { x: BATH_DUCK.x, y: BATH_DUCK.y - 30 }, radius: 50,
-      requires: ['tub'], approachFrom: { tub: { x: 1182, y: 491, radius: 40 } } },
-    { id: 'bath_towel', type: 'interact', bonus: 'towel', label: '把浴巾扯下來', point: { x: BATH_TOWEL.x, y: BATH_TOWEL.y }, radius: 175,
-      requires: ['floor'], approachFrom: { floor: { x: 1490, y: 890, radius: 50 } } },
-    { id: 'bath_litter', type: 'interact', bonus: 'litter', label: '在貓砂盆裡挖沙上廁所', point: { x: 785, y: 535 }, radius: 80,
-      requires: ['litter'] },
-  ];
   delete cfg.cup;
   cfg.missions = [JSON.parse(JSON.stringify(BATH_MISSION))];
   window.SUNLIGHT_INTERACT_INLINE = null;          // 臥室的玩具、地毯不放進浴室
