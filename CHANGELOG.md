@@ -46,6 +46,7 @@
   - 「在空浴缸裡打滾」的點擊範圍縮小，點浴缸邊緣不會被當成打滾
   - README 更新：四個關卡、浴室・白天的平台和工具、編輯草稿的規則
 - 在空浴缸裡打滾：換成 GPT 畫的打滾圖（4 隻貓各 6 格：`references/cats/roll/gpt_*.png` → `tools/build_roll_sheets.py` → `assets/cats/<貓>_roll.webp`），左右翻來翻去約 2.5 秒，下半身一樣被浴缸擋住
+- 浴室・白天的讀取畫面換成 GPT 畫的（跟其他關同一個風格；原圖 `references/bathroom/day/gpt_loading.png`）
 
 ## v0.9.5 — 2026-12-08
 
