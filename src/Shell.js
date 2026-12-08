@@ -224,7 +224,14 @@ body.ssm-shell-open{overflow:hidden}
   const TUNE = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>';
 
   /* ---------- 資料 ---------- */
-  const CATS = (typeof SSM_CATS !== 'undefined' ? SSM_CATS : [{ id: 'sunlight', title: '阿光', desc: '' }]).map(c => ({ ...c }))
+  // 可以選的貓（2026-12-08 搬進來：之前放在舊的 src/CatSelect.js，正式版從 v0.5.0 起沒有載入那支程式，只剩阿光）
+  const CAT_LIST = [
+    { id: 'sunlight', title: '阿光', desc: '棕色虎斑，身上有條紋也有圓點。好奇心滿滿。' },
+    { id: 'orange',   title: '小橘', desc: '橘色虎斑。聽到零食袋的聲音就會出現。' },
+    { id: 'tuxedo',   title: 'Oreo', desc: '黑白賓士，像穿著燕尾服的小紳士。' },
+    { id: 'calico',   title: '花花', desc: '三花貓，有一點小脾氣，但很會撒嬌。' },
+  ];
+  const CATS = CAT_LIST.map(c => ({ ...c }))
     .concat([{ id: 'locked', title: '等待解鎖', desc: '還在路上的貓咪，之後的更新會登場。', locked: true }]);
   const pic = id => `assets/ui/portrait_${id}.png`;
   const RANDOM_NAMES = ['麻糬', '布丁', '小米', '芝麻', '湯圓', '豆花', '可可', '奶茶', '飯糰', '球球', '拿鐵', '咪咪'];
