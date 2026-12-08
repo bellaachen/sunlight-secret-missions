@@ -13,7 +13,11 @@
  *   改完按「匯出」取得新的 scene_config.json → 取代專案的 assets/bedroom/scene_config.json
  *   → 執行 python3 tools/build_inline_assets.py
  * ========================================================= */
-const LE_DRAFT_KEY = 'sunlight_layout_draft_v1';
+// 草稿每個關卡分開存（2026-12-08：之前只有一份，臥室的草稿會蓋到浴室，浴室出現臥室的任務）
+const LE_DRAFT_KEY_OF = () => {
+  const L = window.SSM_LEVEL || {}, id = (L.room || 'bed') + '-' + (L.time || 'night');
+  return id === 'bed-night' ? 'sunlight_layout_draft_v1' : 'sunlight_layout_draft_v1_' + id;
+};
 const LE_KEYS = ['blockedFloorPolygons', 'walkArea', 'levels', 'zones', 'ownerMission', 'missions'];
 const LE_FONT = '"Zen Maru Gothic", "Noto Sans TC", sans-serif';
 
@@ -21,7 +25,7 @@ class LayoutEditor {
   /** 場景建立時呼叫：有同版本的草稿就套用 */
   static applyDraft(cfg) {
     try {
-      const raw = localStorage.getItem(LE_DRAFT_KEY);
+      const raw = localStorage.getItem(LE_DRAFT_KEY_OF());
       if (!raw) return false;
       const d = JSON.parse(raw);
       if (d.basedOn !== cfg.version) return false;
@@ -246,10 +250,10 @@ class LayoutEditor {
   changed() {
     this.s.rebuildGeometry();
     this.validate();
-    try { localStorage.setItem(LE_DRAFT_KEY, JSON.stringify({ basedOn: this.cfg.version, savedAt: Date.now(), cfg: JSON.parse(LayoutEditor.cleanJSON(this.cfg, LE_KEYS)) })); } catch (e) {}
+    try { localStorage.setItem(LE_DRAFT_KEY_OF(), JSON.stringify({ basedOn: this.cfg.version, savedAt: Date.now(), cfg: JSON.parse(LayoutEditor.cleanJSON(this.cfg, LE_KEYS)) })); } catch (e) {}
   }
   clearDraft() {
-    try { localStorage.removeItem(LE_DRAFT_KEY); } catch (e) {}
+    try { localStorage.removeItem(LE_DRAFT_KEY_OF()); } catch (e) {}
     location.reload();
   }
   exportJSON() {

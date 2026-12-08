@@ -25,13 +25,25 @@ const BATH_OWNER = { x: 20, y: 280 };
 const BATH_MAT = [[1035, 706], [1190, 645], [1372, 750], [1215, 826]];   // 浴室踏墊（玻璃門外）
 const BATH_TOWEL = { x: 1518, y: 590 };   // 浴巾中間（點這裡扯；範圍蓋住整條浴巾再大一圈）
 const BATH_DUCK = { x: 1218, y: 450, scale: 0.9 };      // 小鴨子漂在浴缸左邊的水上（背景圖裡的鴨子用補丁蓋掉，改畫在這裡）                     // 浴巾桿的中心（掛在淋浴間玻璃外側）
-const SINK_BASIN = { x: 357, y: 407, rx: 80, ry: 12, px: 0.45, py: 0.6 };   // 洗手盆裡的水（水滿的時候）：中心、半寬、半高、圓角（px／py 越小越方）；開發版可以按 V 調
+// 洗手盆裡的水（水滿的時候）：四個角（左上、右上、右下、左下；洗手盆是梯形，前面比較寬）＋圓角半徑 r；開發版可以按 V 調
+const SINK_BASIN = { pts: [[304, 400], [418, 398], [430, 442], [292, 444]], r: 14 };
+function sinkShape(k, dx = 0, dy = 0, B = SINK_BASIN) {          // 圓角四邊形；k＝往中心縮放（1＝水滿）
+  const Q = B.pts, cx = Q.reduce((a, p) => a + p[0], 0) / 4, cy = Q.reduce((a, p) => a + p[1], 0) / 4;
+  const P = Q.map(([x, y]) => ({ x: cx + (x - cx) * k + dx, y: cy + (y - cy) * k + dy })), out = [];
+  for (let i = 0; i < 4; i++) {
+    const c = P[i], a = P[(i + 3) % 4], b = P[(i + 1) % 4];
+    const la = Math.hypot(a.x - c.x, a.y - c.y), lb = Math.hypot(b.x - c.x, b.y - c.y), r = Math.min(B.r * k, la / 2, lb / 2);
+    const p0 = { x: c.x + (a.x - c.x) / la * r, y: c.y + (a.y - c.y) / la * r }, p1 = { x: c.x + (b.x - c.x) / lb * r, y: c.y + (b.y - c.y) / lb * r };
+    for (let j = 0; j <= 6; j++) { const t = j / 6, u = 1 - t; out.push({ x: u * u * p0.x + 2 * u * t * c.x + t * t * p1.x, y: u * u * p0.y + 2 * u * t * c.y + t * t * p1.y, corner: i }); }
+  }
+  return out;
+}
 const BATH_LAP = { x: 196, y: 600 };                    // 主人大腿上（阿光坐的地方）
 const BATH_LAP_PER_SEC = 18;                             // 待在主人腿上：警戒值每秒 +18（PRD 沒有，Bella 2026-12-08：要漲很快）
 const BATH_TP_END = { x: 251, y: 497 };                 // 捲筒衛生紙的下緣（主人圖裡的紙捲位置；從這裡被拉出來）
 const BATH_TP_W = { roll: 36, twist: 18, floor: 15 };   // 拉出來的衛生紙寬度：剛出紙捲（跟紙捲一樣寬）／被拉扭的地方／平躺在地上
 const BATH_TP_COLOR = { paper: 0xfdeee4, shade: 0xe2c3b0, edge: 0xd9b7a3, perf: 0xead3c4 };   // 跟底圖的紙捲同色（暖暖的白）
-const SINK_DEFAULT = { ...SINK_BASIN };
+const SINK_DEFAULT = JSON.parse(JSON.stringify(SINK_BASIN));
 const BATH_WATER_MS = 6000;                                               // 水龍頭開著幾毫秒
 
 const BATH_MISSION = {
@@ -342,18 +354,20 @@ Object.assign(BedroomScene.prototype, {
    * 水會一直是滿的；拖中間的點移動、右邊的點調寬、下面的點調高，面板可以打數字、調圓角
    * 調好按「複製數值」貼給 Claude，寫回 SINK_BASIN（調的結果也會先存在這個瀏覽器的開發版裡） */
   setupSinkTune() {
-    if (window.SSM_PUBLIC) return;
-    try { const v = JSON.parse(localStorage.getItem('ssm_sink_tune') || 'null'); if (v) Object.assign(SINK_BASIN, v); } catch (e) {}
+    if (this.play) return;                                      // 只有開發版（沒有設 SUNLIGHT_MODE = 'play'）
+    try { const v = JSON.parse(localStorage.getItem('ssm_sink_tune') || 'null'); if (v && v.pts) Object.assign(SINK_BASIN, v); } catch (e) {}   // 舊格式（橢圓）不套用
     const btn = document.createElement('button');
     btn.textContent = '💧 調整水槽的水（V）';
     btn.style.cssText = 'position:fixed;left:8px;top:8px;z-index:200;font:700 13px system-ui,sans-serif;padding:6px 12px;border-radius:999px;border:1px solid #c9b9a8;background:#fffaf3;color:#4a3328;cursor:pointer';
     btn.onclick = () => this.toggleSinkTune();
-    document.body.appendChild(btn);
+    const bar = document.querySelector('.bar');                     // 開發頁上面那排工具按鈕；沒有就浮在左上角
+    if (bar) { btn.style.cssText = ''; bar.insertBefore(btn, bar.firstChild); } else document.body.appendChild(btn);
     this.sinkBtn = btn;
     if (this.input.keyboard) this.input.keyboard.on('keydown-V', () => this.toggleSinkTune());
     this.events.once('shutdown', () => { btn.remove(); this.sinkPanel && this.sinkPanel.remove(); });
   },
   toggleSinkTune() {
+    if (!this.sinkBtn) return;
     this.sinkTuning = !this.sinkTuning;
     const B = SINK_BASIN, cat = this.cat;
     this.sinkBtn.textContent = this.sinkTuning ? '✓ 調好了，回到遊戲（V）' : '💧 調整水槽的水（V）';
@@ -366,41 +380,52 @@ Object.assign(BedroomScene.prototype, {
     cat.frozen = true;
     this.sinkLine = this.sinkLine || this.add.graphics().setDepth(9000);
     const mk = (color, onDrag) => {
-      const h = this.add.circle(0, 0, 13, color, 1).setStrokeStyle(3, 0xffffff).setDepth(9001).setInteractive({ draggable: true, useHandCursor: true });
+      const h = this.add.circle(0, 0, 10, color, 1).setStrokeStyle(3, 0xffffff).setDepth(9001).setInteractive({ draggable: true, useHandCursor: true });
       h.on('drag', (p, x, y) => { onDrag(x, y); this.syncSinkPanel(); });
       return h;
     };
+    const corner = i => (x, y) => { B.pts[i] = [Math.round(x), Math.round(y)]; };
     this.sinkHandles = [
-      mk(0xd2694f, (x, y) => { B.x = Math.round(x); B.y = Math.round(y); }),                          // 中心：移動
-      mk(0x3d7fb3, (x) => { B.rx = Math.max(10, Math.round(Math.abs(x - B.x))); }),                    // 右邊：寬
-      mk(0x3d7fb3, (x, y) => { B.ry = Math.max(3, Math.round(Math.abs(y - B.y))); }),                  // 下面：高
+      mk(0xd2694f, (x, y) => {                                                                          // 中心：整塊移動
+        const cx = B.pts.reduce((a, p) => a + p[0], 0) / 4, cy = B.pts.reduce((a, p) => a + p[1], 0) / 4;
+        B.pts = B.pts.map(([px, py]) => [Math.round(px + x - cx), Math.round(py + y - cy)]);
+      }),
+      mk(0x3d7fb3, corner(0)), mk(0x3d7fb3, corner(1)), mk(0x3d7fb3, corner(2)), mk(0x3d7fb3, corner(3)),   // 四個角
     ];
     const P = document.createElement('div');
     P.style.cssText = 'position:fixed;left:8px;top:48px;z-index:200;padding:10px 12px;border-radius:12px;background:#fffaf3;border:1px solid #c9b9a8;font:13px system-ui,sans-serif;color:#4a3328;display:grid;grid-template-columns:auto 70px;gap:4px 8px;align-items:center;box-shadow:0 6px 18px rgba(0,0,0,.15)';
-    const F = [['x', '左右位置', 1], ['y', '上下位置', 1], ['rx', '半寬', 1], ['ry', '半高', 1], ['px', '左右圓角', 0.05], ['py', '上下圓角', 0.05]];
-    P.innerHTML = F.map(([k, t, st]) => `<label for="sk-${k}">${t}</label><input id="sk-${k}" data-k="${k}" type="number" step="${st}" style="width:70px;font:inherit;padding:2px 4px">`).join('') +
+    P.style.gridTemplateColumns = 'auto 58px 58px';
+    const NAMES = ['左上角', '右上角', '右下角', '左下角'], inp = (k, st) => `<input data-k="${k}" type="number" step="${st}" style="width:58px;font:inherit;padding:2px 4px">`;
+    P.innerHTML = '<span></span><b style="font-size:11px">左右 x</b><b style="font-size:11px">上下 y</b>' +
+      NAMES.map((t, i) => `<label>${t}</label>${inp(i + 'x', 1)}${inp(i + 'y', 1)}`).join('') +
+      `<label>圓角</label>${inp('r', 1)}<span></span>` +
       '<button id="sk-copy" style="grid-column:1/-1;margin-top:4px;font:inherit;font-weight:700;padding:5px;border-radius:8px;border:0;background:#6B4430;color:#fff;cursor:pointer">複製數值</button>' +
       '<button id="sk-reset" style="grid-column:1/-1;font:inherit;padding:4px;border-radius:8px;border:1px solid #c9b9a8;background:#fff;cursor:pointer">重設</button>' +
-      '<span style="grid-column:1/-1;font-size:11px;color:#8a7a6e">紅點：移動　藍點：寬、高</span>';
+      '<span style="grid-column:1/-1;font-size:11px;color:#8a7a6e">紅點：整塊移動　藍點：四個角</span>';
     document.body.appendChild(P); this.sinkPanel = P;
-    P.addEventListener('input', e => { const k = e.target.dataset.k; if (k && e.target.value !== '') { B[k] = +e.target.value; this.syncSinkPanel(true); } });
+    P.addEventListener('input', e => {
+      const k = e.target.dataset.k, v = +e.target.value; if (!k || e.target.value === '') return;
+      if (k === 'r') B.r = v; else B.pts[+k[0]][k[1] === 'x' ? 0 : 1] = v;
+      this.syncSinkPanel(true);
+    });
     P.querySelector('#sk-copy').onclick = () => {
       const t = 'SINK_BASIN = ' + JSON.stringify(B);
       (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => this.showToast('已複製：' + t), () => prompt('複製這行：', t));
     };
-    P.querySelector('#sk-reset').onclick = () => { try { localStorage.removeItem('ssm_sink_tune'); } catch (e) {} Object.assign(B, SINK_DEFAULT); this.syncSinkPanel(); };
+    P.querySelector('#sk-reset').onclick = () => { try { localStorage.removeItem('ssm_sink_tune'); } catch (e) {} Object.assign(B, JSON.parse(JSON.stringify(SINK_DEFAULT))); this.syncSinkPanel(); };
     this.syncSinkPanel();
   },
   syncSinkPanel(fromInput) {
     const B = SINK_BASIN;
     try { localStorage.setItem('ssm_sink_tune', JSON.stringify(B)); } catch (e) {}
-    if (this.sinkPanel && !fromInput) this.sinkPanel.querySelectorAll('input').forEach(i => { i.value = B[i.dataset.k]; });
+    if (this.sinkPanel && !fromInput) this.sinkPanel.querySelectorAll('input').forEach(i => { const k = i.dataset.k; i.value = k === 'r' ? B.r : B.pts[+k[0]][k[1] === 'x' ? 0 : 1]; });
   },
   drawSinkTune() {
-    const B = SINK_BASIN, [c, r, b] = this.sinkHandles || [];
-    if (!c) return;
-    c.setPosition(B.x, B.y - 3); r.setPosition(B.x + B.rx, B.y - 3); b.setPosition(B.x - B.rx * 0.5, B.y - 3 + B.ry);
-    this.sinkLine.clear().lineStyle(1.5, 0xd2694f, 0.9).strokeRect(B.x - B.rx, B.y - 3 - B.ry, B.rx * 2, B.ry * 2);
+    const B = SINK_BASIN, H = this.sinkHandles;
+    if (!H) return;
+    const cx = B.pts.reduce((a, p) => a + p[0], 0) / 4, cy = B.pts.reduce((a, p) => a + p[1], 0) / 4;
+    H[0].setPosition(cx, cy); B.pts.forEach(([x, y], i) => H[i + 1].setPosition(x, y));
+    this.sinkLine.clear().lineStyle(1.5, 0xd2694f, 0.9).strokePoints(B.pts.map(([x, y]) => ({ x, y })), true);
   },
 
   /** 主人在笑、或水龍頭開著：聲音被蓋過去 */
@@ -533,27 +558,20 @@ Object.assign(BedroomScene.prototype, {
     const L = this.sinkLevel;
     if (L > 0.01) {
       const lv = Phaser.Math.Easing.Sine.Out(L), up = 3 * lv;
-      const B = SINK_BASIN, sh = (k, dy = 0, dx = 0) => {        // 洗手盆內緣的形狀（透視的圓角長方形），k＝大小
-        const pts = [];
-        for (let i = 0; i < 40; i++) {
-          const t = i / 40 * Math.PI * 2, c = Math.cos(t), si = Math.sin(t);
-          const x = Math.sign(c) * Math.pow(Math.abs(c), B.px), y = Math.sign(si) * Math.pow(Math.abs(si), B.py);
-          pts.push({ x: B.x + dx + x * B.rx * k, y: B.y - up + dy + y * B.ry * k });
-        }
-        return pts;
-      };
-      const k0 = 0.35 + 0.65 * lv;
+      const B = SINK_BASIN, k0 = 0.35 + 0.65 * lv;
+      const cx = B.pts.reduce((a, p) => a + p[0], 0) / 4, cy = B.pts.reduce((a, p) => a + p[1], 0) / 4 - up;
       // 由外往內一層一層畫：外圈（靠盆壁）比較深、中間淺一點，看起來有深度
       [[1, 0x3d7fb3, 0.24], [0.86, 0x5a9bcc, 0.2], [0.68, 0x7db6e0, 0.2], [0.48, 0xa9d5f2, 0.2], [0.28, 0xd2ecfb, 0.22]]
-        .forEach(([k, col, al], i) => wg.fillStyle(col, al * Math.min(1, lv * 1.6)).fillPoints(sh(k0 * k, i * 1.2 * lv), true));
-      const back = sh(k0).filter(p => p.y < B.y - up - B.ry * k0 * 0.55);                          // 後壁映在水裡的影子
-      if (back.length > 2) wg.lineStyle(3, 0x2c5f8c, 0.28 * lv).strokePoints(back, false);
-      const front = sh(k0).filter(p => p.y > B.y - up + B.ry * k0 * 0.35);
-      if (front.length > 2) wg.lineStyle(1.8, 0xffffff, 0.7 * lv).strokePoints(front.sort((p, q) => p.x - q.x), false);   // 水面前緣的反光
-      wg.fillStyle(0xffffff, 0.45 * lv).fillEllipse(B.x + 30 * k0 + Math.sin(tt / 600) * 2, B.y - up - 3 * k0, 26 * k0, 2.5);   // 水面的光
+        .forEach(([k, col, al], i) => wg.fillStyle(col, al * Math.min(1, lv * 1.6)).fillPoints(sinkShape(k0 * k, 0, i * 1.2 * lv - up), true));
+      const rim = sinkShape(k0, 0, -up);
+      const back = rim.filter(p => p.corner === 0 || p.corner === 1);                               // 左上→右上：後壁映在水裡的影子
+      wg.lineStyle(3, 0x2c5f8c, 0.28 * lv).strokePoints(back, false);
+      const front = rim.filter(p => p.corner === 2 || p.corner === 3);                              // 右下→左下：水面前緣的反光
+      wg.lineStyle(1.8, 0xffffff, 0.7 * lv).strokePoints(front, false);
+      wg.fillStyle(0xffffff, 0.45 * lv).fillEllipse(cx + 30 * k0 + Math.sin(tt / 600) * 2, cy - 3 * k0, 26 * k0, 2.5);   // 水面的光
       if (on) for (let i = 0; i < 3; i++) {                                                        // 水柱打下來的漣漪（不超出水面）
         const k = ((tt / 900) + i / 3) % 1;
-        wg.lineStyle(1.2, 0xffffff, 0.55 * (1 - k)).strokeEllipse(342, 407 - up, (8 + 70 * k) * k0, (2.5 + 11 * k) * k0);
+        wg.lineStyle(1.2, 0xffffff, 0.55 * (1 - k)).strokeEllipse(342, cy, (8 + 70 * k) * k0, (2.5 + 11 * k) * k0);
       }
     }
     if (on) {
