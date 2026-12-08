@@ -746,7 +746,7 @@ body.ssm-shell-open{overflow:hidden}
         <h2>任務完成！</h2>
         <div class="stars">${[0, 1, 2, 3, 4].map(() => '<span>★</span>').join('')}</div>
         <p style="margin:0;font-size:14px" class="muted">整關最高警戒值 ${G.peak}${n === 5 ? '・完美潛行！' : ''}</p>
-        ${taskList}${checklist(G)}${reward}
+        ${taskList}${reward}
         <div class="row2" style="align-self:stretch"><button class="big ghost" id="r-again">再玩一次</button><button class="big" id="r-out">回到選關</button></div>`;
       let k = 0;
       CONDS.forEach((cd, i) => { if (!cd.ok(G)) return; const idx = k++; setTimeout(() => {
