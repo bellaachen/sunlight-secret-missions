@@ -1,0 +1,75 @@
+# 三個環境一起發佈到 GitHub Pages（2026-12-08）
+#   main 分支 → https://bellaachen.github.io/sunlight-secret-missions/        正式版
+#   uat  分支 → https://bellaachen.github.io/sunlight-secret-missions/uat/    驗收版（Bella 測試、確認後才上正式）
+#   dev  分支 → https://bellaachen.github.io/sunlight-secret-missions/dev/    開發版（開發頁在 /dev/dev.html）
+#
+# 任何一個分支有新的 push，三個環境都重新組一次再發佈（每次都是三個分支各自最新的樣子）。
+# GitHub Pages 預設只讓 main 發佈 → uat、dev 的 push 只負責「叫 main 這份流程跑一次」。
+# 需要的設定（只做一次）：Settings → Pages → Build and deployment → Source 選「GitHub Actions」
+name: Deploy dev / uat / main
+
+on:
+  push:
+    branches: [main, uat, dev]
+  workflow_dispatch:
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  kick:
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - run: gh workflow run deploy.yml --repo "$GITHUB_REPOSITORY" --ref main
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main, path: b-main }
+      - uses: actions/checkout@v4
+        with: { ref: uat, path: b-uat }
+      - uses: actions/checkout@v4
+        with: { ref: dev, path: b-dev }
+      - name: 組成一個網站（不放 references／tools 等原始素材，網站小一點）
+        run: |
+          copy() {
+            mkdir -p "$2"
+            rsync -a --exclude .git --exclude .github --exclude references --exclude tools --exclude requests \
+              --exclude '*.md' --exclude '*.py' "$1/" "$2/"
+          }
+          copy b-main _site
+          copy b-uat  _site/uat
+          copy b-dev  _site/dev
+          # 舊的開發頁網址 /dev.html → 轉到新的開發環境
+          cat > _site/dev.html <<'EOF'
+          <!doctype html><meta charset="utf-8"><title>阿光開發版</title>
+          <meta http-equiv="refresh" content="0; url=dev/dev.html">
+          <a href="dev/dev.html">開發版搬到這裡了</a>
+          EOF
+          touch _site/.nojekyll
+          du -sh _site _site/uat _site/dev
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: _site }
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.d.outputs.page_url }}
+    steps:
+      - id: d
+        uses: actions/deploy-pages@v4

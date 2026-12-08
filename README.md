@@ -2,10 +2,18 @@
 
 ## 網址（GitHub Pages）
 
-- **開發版（dev）：** https://bellaachen.github.io/sunlight-secret-missions/dev.html
-- **公開版（玩家）：** https://bellaachen.github.io/sunlight-secret-missions/
+三個環境（2026-12-08 起），各自一個分支：
 
-推上 `main` 之後，通常一兩分鐘內網頁就會更新；手機上看不到新東西時，重新整理一次。
+| 環境 | 分支 | 網址 | 用途 |
+|---|---|---|---|
+| 開發 | `dev` | https://bellaachen.github.io/sunlight-secret-missions/dev/dev.html | 新東西先做在這裡（`/dev/` 是開發中的玩家頁） |
+| UAT 驗收 | `uat` | https://bellaachen.github.io/sunlight-secret-missions/uat/ | Bella 驗收下一版 |
+| 正式 | `main` | https://bellaachen.github.io/sunlight-secret-missions/ | 玩家 |
+
+流程：做在 `dev` → 給版號、寫 CHANGELOG → 推到 `uat` 驗收 → Bella 說 OK → 推到 `main`。
+任何一個分支更新，`.github/workflows/deploy.yml` 會把三個分支組成一個網站一起發佈，通常幾分鐘內更新；手機上看不到新東西時，重新整理一次。
+UAT、開發版左下角有小標籤，存檔跟正式版分開（`src/Env.js`）。舊網址 `/dev.html` 會自動轉到 `/dev/dev.html`。
+第一次要在 GitHub：Settings → Pages → Build and deployment → Source 改成「GitHub Actions」。
 
 | 頁面 | 給誰 | 內容 |
 |---|---|---|

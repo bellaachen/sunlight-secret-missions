@@ -8,6 +8,13 @@
 - **修正版號（第三碼）**：公開頁只修 bug、調數值、換圖就 +1
 - 只在開發頁 `dev.html` 的東西，先寫在「開發中」，等上公開頁時才給版號
 - 每次上公開頁，把 `index.html`、`dev.html` 裡所有 `?v=` 改成新版號，手機才會重新下載程式（不然會看到舊版）
+- **三個環境（2026-12-08 起）**：開發 → UAT → 正式，一路往上推，不跳級
+  - 開發 `dev` 分支：https://bellaachen.github.io/sunlight-secret-missions/dev/dev.html（開發頁）、`/dev/`（玩家頁）
+  - UAT `uat` 分支：https://bellaachen.github.io/sunlight-secret-missions/uat/ —— Bella 用手機、電腦驗收
+  - 正式 `main` 分支：https://bellaachen.github.io/sunlight-secret-missions/
+  - 新東西都先做在 `dev`；要驗收時給版號、寫進這份紀錄，`dev` 推到 `uat`；Bella 說 OK 才把 `uat` 推到 `main`
+  - UAT、開發版左下角有小標籤；存檔跟正式版分開（`src/Env.js`），測試不會動到正式版的進度
+  - 發佈流程：`.github/workflows/deploy.yml`（任何一個分支更新，三個環境一起重新發佈）
 - `scene_config.json` 裡的 `version`（目前 3.9.1）是房間碰撞設定檔自己的版號，跟遊戲版號分開
 
 ---
@@ -18,6 +25,7 @@
 
 ## v0.9.0 — 2026-12-08
 
+- 分成三個環境：開發（`/dev/`）、UAT（`/uat/`）、正式；UAT、開發版有角落標籤、存檔分開；舊的 `dev.html` 網址會轉到新的開發環境
 - 桌機版外層畫面：選貓、選關改成置中的一支「手機」，上下留白、後面的網頁蓋掉，不會再壓到標題和空白的遊戲框
 - 桌機版遊戲中：任務說明、暫停、結算卡改成蓋滿整個視窗、卡片置中，不會只蓋住中間一條、跟場景同時露出來
 - 公開頁：選關按「出發！」直接進關卡（讀取畫面已經有任務說明），拿掉任務說明的底部卡片；「再試一次」也直接重來（開發頁照舊）
