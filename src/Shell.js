@@ -194,7 +194,8 @@ const SSMShell = (() => {
 #ssm-shell.ingame #ssm-app{background:transparent;box-shadow:none}
 #ssm-shell.ingame .screen{display:none}
 #ssm-shell .sheet,#ssm-shell .scrim,#ssm-shell .res,#ssm-shell .toast{pointer-events:auto}
-#ssm-shell .scrim:not(.on),#ssm-shell .res:not(.on),#ssm-shell .toast:not(.on){pointer-events:none}
+#ssm-shell .scrim:not(.on),#ssm-shell .res:not(.on),#ssm-shell .toast:not(.on),#ssm-shell .sheet:not(.on){pointer-events:none}
+#ssm-shell.wide.ingame .sheet:not(.on){visibility:hidden}
 #ssm-pause{position:fixed;right:calc(env(safe-area-inset-right,0px) + 10px);top:calc(env(safe-area-inset-top,0px) + 10px);z-index:99;width:46px;height:46px;border-radius:23px;border:0;background:rgba(46,37,56,.9);color:#F4E9DD;display:none;place-items:center;cursor:pointer}
 body.ssm-ingame #ssm-pause{display:grid}
 body.ssm-shell-open{overflow:hidden}
