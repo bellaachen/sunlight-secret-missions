@@ -191,7 +191,7 @@ function ssmBathDayLayout(cfg) {
   cfg.zones.push(
     { id: 'bath_heel', type: 'interact', bonus: 'heel', label: '撲主人的腳跟', point: { x: BATH_HEEL.x, y: BATH_HEEL.y }, radius: 52,
       requires: ['floor'], approachFrom: { floor: { x: 392, y: 772, radius: 52 } } },
-    { id: 'bath_tub', type: 'interact', bonus: 'tub', label: '在空浴缸裡打滾', point: { x: 1420, y: 470 }, radius: 45,
+    { id: 'bath_tub', type: 'interact', bonus: 'tub', label: '在空浴缸裡打滾', point: { x: 1380, y: 475 }, radius: 45, tapPoly: BATH_TUB_HOLE,
       requires: ['tub_in'], approachFrom: { tub_in: { x: 1350, y: 465, radius: 260 } } });
 }
 
@@ -868,6 +868,7 @@ Object.assign(BedroomScene.prototype, {
       this.updateMirror();
       // 在浴缸裡：浴缸前面那片蓋在阿光前面（下半身被擋住）；不在浴缸裡就不用
       const inTub = this.level === 'tub_in', cs = this.cat.sprite;
+      if (inTub && !this.tubHinted && !this.missionMgr.isDone('tub')) { this.tubHinted = true; this.showToast('🛁 點兩下浴缸裡面：打滾'); }
       const want = inTub && !this.busy ? Math.max(0, bathTubLip(cs.x) + 34 - cs.y) : 0;
       this.tubSink = Phaser.Math.Linear(this.tubSink || 0, want, 0.25);
       if (this.tubSink < 0.5 && !inTub) this.tubSink = 0;

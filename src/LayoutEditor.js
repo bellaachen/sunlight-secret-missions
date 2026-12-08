@@ -70,7 +70,9 @@ class LayoutEditor {
     this.layers = [
       { kind: 'floor', name: '地板碰撞', color: 0xff5a4a },
       { kind: 'walls', name: '牆線', color: 0x6fe08a },
-      ...walkLvs.map(([k, l]) => ({ kind: 'level', level: k, name: `${l.label || k}（可走範圍、落地點）`, color: 0x6fe08a })),
+      // 每個平台一個顏色，地圖上也標名字（浴缸邊緣、浴缸裡疊在一起時才分得出來）
+      ...walkLvs.map(([k, l], i) => ({ kind: 'level', level: k, name: `${l.label || k}（可走範圍、落地點）`, short: l.label || k,
+        color: [0x6fe08a, 0x6fb4ff, 0xffa64d, 0xd78bff, 0xff7fbf, 0x4dd8c8, 0xd4e04d, 0xb8a4ff][i % 8] })),
       ...(LE_LEVEL_ID() === 'bed-night' && C.ownerMission && C.ownerMission.face ? [{ kind: 'owner', name: '主人的臉與腳邊範圍', color: 0xffd36a }] : []),   // 只有夜晚臥室（主人在床上）
       { kind: 'zones', name: '觸發範圍（圓圈）', color: 0x7ff7ff },
       { kind: 'targets', name: '落點', color: 0xffe14a },
@@ -103,7 +105,7 @@ class LayoutEditor {
     this.s.registry.set('editor', on);
     if (on) { this.s.registry.set('debug', true); this.validate(); }
     this.setPanelVisible(on);
-    if (!on) { this.g.clear(); if (this.coord) this.coord.setVisible(false); }
+    if (!on) { this.g.clear(); if (this.coord) this.coord.setVisible(false); if (this.mapLabel) this.mapLabel.setVisible(false); }
   }
 
   /* ---------- 圖層裡可以編輯的形狀 ---------- */
@@ -403,6 +405,15 @@ class LayoutEditor {
       if (sh.type === 'circle') d.lineStyle(3, col, 1).strokeCircle(sh.center.x, sh.center.y, sh.obj[sh.rKey]);
       if (sh.type === 'ellipse') d.fillStyle(col, 0.15).fillEllipse(sh.obj.x, sh.obj.y, sh.obj.rx * 2, sh.obj.ry * 2).lineStyle(3, col, 1).strokeEllipse(sh.obj.x, sh.obj.y, sh.obj.rx * 2, sh.obj.ry * 2);
     }
+    // 平台圖層：在可走範圍上面標名字（紅色＝平台上不能走的地方）
+    if (!this.mapLabel) this.mapLabel = this.s.add.text(0, 0, '', { fontFamily: LE_FONT, fontSize: '22px', color: '#ffffff', fontStyle: '700', padding: { x: 10, y: 5 } }).setOrigin(0.5, 1).setDepth(9905);
+    const wp = L.kind === 'level' && (this.cfg.levels[L.level] || {}).walk;
+    if (wp) {
+      const P = wp.polygon, xs = P.map(q => q[0]), top = Math.min(...P.map(q => q[1]));
+      const hole = (wp.blocked || []).length ? '　紅色＝不能走' : '';
+      this.mapLabel.setText(L.short + hole).setPosition((Math.min(...xs) + Math.max(...xs)) / 2, top - 14)
+        .setBackgroundColor('#' + L.color.toString(16).padStart(6, '0')).setColor('#1d1420').setVisible(true);
+    } else this.mapLabel.setVisible(false);
     const p = this.s.input.activePointer, px = p.worldX, py = p.worldY;
     for (const h of this.handles()) {
       const hot = Math.hypot(h.x - px, h.y - py) < 16 || (this.drag && this.drag.h && this.drag.h.sh === h.sh && this.drag.h.i === h.i && this.drag.h.radius === h.radius);
