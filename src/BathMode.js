@@ -423,6 +423,8 @@ Object.assign(BedroomScene.prototype, {
       ['brush', 'mirror', 'rinse', 'ouch', 'caught'].forEach(n => this.load.image('bath_owner_day_' + n, A + `owner_day_${n}.png`));
       this.load.image('bath_plant', A + 'sprite_plant_day.png'); this.load.image('bath_patch_plant', A + 'patch_plant_day.png');
       this.load.image('bath_tub_front', A + 'tub_front_day.png');
+      // 在空浴缸裡打滾（GPT，每隻貓各一排 6 格；tools/build_roll_sheets.py）
+      if (!this.textures.exists('sun_roll')) this.load.spritesheet('sun_roll', 'assets/cats/' + ((window.SSM_CAT && window.SSM_CAT.id) || 'sunlight') + '_roll.webp', { frameWidth: 256, frameHeight: 256 });
     }
     else ['scroll', 'look', 'laugh', 'caught'].forEach(n => this.load.image('bath_owner_' + n, A + `owner_${n}.png`));
     this.load.image('bath_cup', A + `sprite_cup${sfx}.png`); this.load.image('bath_patch_cup', A + `patch_cup${sfx}.png`);
@@ -712,19 +714,20 @@ Object.assign(BedroomScene.prototype, {
         return true;
       }
       case 'bath_tub': {
-        // 在空浴缸裡打滾（先用扭來扭去代替，等 GPT 畫好打滾的圖再換）
+        // 在空浴缸裡翻肚子打滾：換成打滾的圖（GPT 6 格：左歪、左歪閉眼、肚子朝上、右歪、右歪閉眼、開心），下半身一樣被浴缸擋住
         m.completeBonus('tub');
-        const c = this.cat, sx = s.scaleX, sy = s.scaleY, y0 = s.y;
+        const c = this.cat;
         this.busy = true; c.frozen = true;
         this.hud.float(s.x, s.y - 130, '咕嚕咕嚕～', '#fffaf3', 28);
-        this.tweens.chain({ targets: s, tweens: [
-          { scaleY: sy * 0.78, scaleX: sx * 1.08, y: y0 + 6, duration: 180 },                       // 趴下去
-          { angle: -14, duration: 220, ease: 'Sine.InOut' },
-          { angle: 14, duration: 320, ease: 'Sine.InOut', yoyo: true, repeat: 2 },                  // 左右扭
-          { angle: 0, duration: 200, ease: 'Sine.InOut', onComplete: () => {
-              this.bathNoise(P, s.x, s.y - 90, '咚咚！'); window.SSMAudio && SSMAudio.sfx('land'); } },
-          { scaleY: sy, scaleX: sx, y: y0, duration: 160, onComplete: () => { this.busy = false; c.frozen = false; } },
-        ] });
+        const done = () => { s.setVisible(true); this.busy = false; c.frozen = false; };
+        if (!this.textures.exists('sun_roll')) { this.time.delayedCall(1200, done); return true; }
+        if (!this.anims.exists('sun_roll'))
+          this.anims.create({ key: 'sun_roll', frames: this.anims.generateFrameNumbers('sun_roll', { frames: [2, 0, 1, 0, 2, 3, 4, 3, 2, 0, 1, 0, 2, 3, 4, 3, 2, 5] }), frameRate: 7, repeat: 0 });
+        const r = this.add.sprite(s.x, s.y + 4, 'sun_roll', 2).setOrigin(0.5, 241 / 256).setScale(s.scaleY * 0.79).setDepth(s.depth);
+        s.setVisible(false);
+        r.play('sun_roll');
+        this.time.delayedCall(1300, () => { this.bathNoise(P, s.x, s.y - 90, '咚咚！'); window.SSMAudio && SSMAudio.sfx('land'); });
+        r.on('animationcomplete', () => { this.time.delayedCall(500, () => { r.destroy(); done(); }); });
         return true;
       }
       case 'bath_plant': {
