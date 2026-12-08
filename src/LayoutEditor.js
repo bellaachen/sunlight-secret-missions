@@ -35,7 +35,13 @@ class LayoutEditor {
       if (!raw) return false;
       const d = JSON.parse(raw);
       if (d.basedOn !== cfg.version || d.level !== LE_LEVEL_ID()) return false;   // 只套用同一關存的草稿
-      LE_KEYS.forEach(k => { if (d.cfg[k] !== undefined) cfg[k] = d.cfg[k]; });
+      const D = d.cfg;
+      ['blockedFloorPolygons', 'walkArea', 'ownerMission'].forEach(k => { if (D[k] !== undefined) cfg[k] = D[k]; });
+      // 平台、觸發範圍：草稿有的用草稿；程式新加的（草稿裡沒有）照樣留著；程式已經拿掉的就不放回來
+      if (D.levels) cfg.levels = Object.fromEntries(Object.entries(cfg.levels).map(([k, v]) => [k, D.levels[k] || v]));
+      if (D.zones) { const dz = new Map(D.zones.map(z => [z.id, z])); cfg.zones = cfg.zones.map(z => dz.get(z.id) || z); }
+      // 任務：草稿改的範圍留著，搗蛋清單照程式的（才會有新的搗蛋）
+      if (D.missions) cfg.missions = cfg.missions.map(m => { const dm = D.missions.find(x => x.id === m.id); return dm ? { ...m, ...dm, bonus: m.bonus, taskGoal: m.taskGoal } : m; });
       return true;
     } catch (e) { return false; }
   }

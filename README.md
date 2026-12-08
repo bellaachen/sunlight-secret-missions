@@ -17,13 +17,31 @@ UAT、開發版左下角有小標籤，存檔跟正式版分開（`src/Env.js`�
 
 | 頁面 | 給誰 | 內容 |
 |---|---|---|
-| `index.html` | 玩家（公開版） | 只有第一關「偷偷在主人腳邊睡覺」，沒有 Debug、編輯模式、測試場景 |
-| `dev.html` | 開發用 | 三個場景（臥室、主人動畫測試、移動測試）、B Debug、M 編輯碰撞 |
+| `index.html` | 玩家（公開版） | 標題 → 選貓 → 選關 → 遊戲（`src/Shell.js`），沒有 Debug、編輯模式 |
+| `dev.html` | 開發用 | 同上，再加 B Debug、M 編輯碰撞；還沒登入系統，白天、夜晚都能玩 |
 
 兩個頁面都可以直接雙擊開啟（素材經 `assets/*_inline.js` 內嵌載入，file:// 也能用），GitHub Pages 也可以直接部署這個資料夾（首頁就是公開版）。
 公開版用 `window.SUNLIGHT_MODE = 'play'` 關掉開發工具，也不會套用編輯模式存在瀏覽器裡的草稿。
 
 打包成單一 HTML 檔：`python3 tools/build_single_file.py index.html dist/index.html`（公開版）、`python3 tools/build_single_file.py dev.html dist/dev.html`（開發版）。
+
+## 關卡（2026-12-08）
+
+選關畫面：上面切白天／夜晚，下面點房間。每關 6 件以上搗蛋，做滿 5 件再去指定的地方睡覺就過關；星星只看這一關警戒值最高到多少。
+
+| 關卡 | key | 主人在做什麼 | 搗蛋 | 主要程式 |
+|---|---|---|---|---|
+| 臥室・夜晚 | `bed-night` | 躺在床上睡覺 | 床頭水杯、玩具…… | `src/BedroomScene.js`、`src/owner.js` |
+| 臥室・白天 | `bed-day` | 坐在書桌前工作 | 筆筒、鍵盤、筆電、檯燈、衛生紙…… | `src/DayMode.js` |
+| 浴室・夜晚 | `bath-night` | 坐在馬桶上滑手機（會笑、會抬頭） | 衛生紙、水龍頭、牙刷、小鴨子、浴巾、貓砂盆 | `src/BathMode.js`、`src/BathLayout.js` |
+| 浴室・白天 | `bath-day` | 站在洗手台前刷牙（背對鏡頭） | 衛生紙、漱口杯、撲腳跟、浴缸打滾、盆栽、浴巾、貓砂盆 | `src/BathMode.js`（`ssmBathDayLayout`、`BathDayOwner`） |
+
+浴室・白天的重點：
+- 主人背對鏡頭，但起霧的鏡子照得到後面：主人照鏡子時，鏡子照得到的那塊地板（`BATH_MIRROR_ZONE`）會亮起來，在裡面動就會被看到；她彎腰漱口時最安全
+- 平台：洗手台（右半邊）、馬桶蓋 → 水箱 → 植物架、窗台、浴缸邊緣（靠牆的後緣）、浴缸裡（有深度，下半身被浴缸前面 `tub_front_day.png` 擋住）
+- 主人的圖：`references/bathroom/day/gpt_*.png`（GPT）→ `python3 tools/build_bath_day.py` → `assets/bathroom/owner_day_*.png`；同一支工具也摳白天的漱口杯、盆栽、貓砂盆前片、浴缸前面
+
+音樂、音效都在 `assets/audio/`，清單寫在 `src/Audio.js` 最上面（浴室・白天：Fizzy Garden Waltz）。讀取畫面的圖在 `assets/ui/loading/`、被發現的大頭照在 `assets/ui/caught_<關卡>.webp`。
 
 ## 滑鼠操作（電腦，測試中，只在 dev.html）
 - 電腦版也載入 TapNav：滑鼠點地板走過去、點家具自動走過去跳上去、走路時點阿光停下；鍵盤照舊可用，一按方向鍵就取消滑鼠的目的地；編輯模式時點擊不會移動阿光
@@ -173,6 +191,14 @@ Awake 第 8–10 幀是坐起來的動作，保留原本的位移。
 | `assets/owner/owner_alignment.json`、`owner_issues.json` | 每幀的對齊參數、自動偵測的去背問題 |
 | `tools/align_owner_frames.py` | 重新對齊主人動畫並偵測問題（`python3 tools/align_owner_frames.py <Owner Pack>/assets/sheets assets/owner`） |
 | `tools/remove_desk_cups.py` | 移除書桌上兩個筆筒（`python3 tools/remove_desk_cups.py <原 bedroom_full.png> <輸出.png>`） |
+| `src/Shell.js` | 標題、選貓、選關、關卡清單（`LEVELS`、`ROOMS`）、失敗卡、存檔 |
+| `src/Loading.js` | 遊戲啟動、進關卡時的讀取畫面（每關一張圖＋提示） |
+| `src/Audio.js` | 背景音樂、音效（`SSMAudio`），檔案清單在檔案最上面 |
+| `src/DayMode.js` | 臥室・白天；也有共用的警戒值（`DayAlert`）、任務卡（`DayHUD`） |
+| `src/BathMode.js`、`src/BathLayout.js` | 浴室（夜晚、白天）：主人、搗蛋、平台；`BathLayout.js` 是 Bella 在編輯模式調好匯出的浴室・夜晚設定 |
+| `assets/bathroom/` | 浴室的底圖、主人、道具（`*_day` 是白天版） |
+| `tools/build_bath_v2.py`、`tools/build_bath_day.py` | 浴室・夜晚、白天的主人圖和道具（從 GPT 圖裁切、對齊、調色） |
+| `CHANGELOG.md` | 每一版改了什麼（開發中的寫在最上面） |
 
 ## 編輯模式（推薦）
 臥室場景按 **M**（或頁面上的「編輯碰撞」）進入，遊戲會暫停：
@@ -186,6 +212,7 @@ Awake 第 8–10 幀是坐起來的動作，保留原本的位移。
 - 桌腳、椅腳之間可以描出凹口讓阿光鑽到桌子底下；前後遮擋用碰撞形狀的凸包判斷，鑽進去時會被桌子擋住、只顯示剪影
 - 改完按「⬇ 匯出」→ 複製或下載 `scene_config.json` → 取代 `assets/bedroom/scene_config.json` → 執行 `python3 tools/build_inline_assets.py`
 - 「清除草稿」會丟掉沒匯出的修改，回到專案裡的設定
+- 草稿每一關分開存（臥室・夜晚、臥室・白天、浴室・夜晚、浴室・白天各一份）。程式之後新加的平台、觸發範圍、搗蛋不會被舊草稿蓋掉；平台大改時程式會換設定版本，舊草稿就不再套用
 
 ## 手動調整碰撞／互動範圍的流程
 1. 按 B 開 Debug，點畫面會記錄座標（右上角，也會 console.log）
