@@ -14,10 +14,8 @@
  *   → 執行 python3 tools/build_inline_assets.py
  * ========================================================= */
 // 草稿每個關卡分開存（2026-12-08：之前只有一份，臥室的草稿會蓋到浴室，浴室出現臥室的任務）
-const LE_DRAFT_KEY_OF = () => {
-  const L = window.SSM_LEVEL || {}, id = (L.room || 'bed') + '-' + (L.time || 'night');
-  return id === 'bed-night' ? 'sunlight_layout_draft_v1' : 'sunlight_layout_draft_v1_' + id;
-};
+const LE_LEVEL_ID = () => { const L = window.SSM_LEVEL || {}; return (L.room || 'bed') + '-' + (L.time || 'night'); };   // bed-night／bed-day／bath-night
+const LE_DRAFT_KEY_OF = () => 'sunlight_layout_draft_v2_' + LE_LEVEL_ID();   // v2：舊的 v1 草稿是共用的，不再讀
 const LE_KEYS = ['blockedFloorPolygons', 'walkArea', 'levels', 'zones', 'ownerMission', 'missions'];
 const LE_FONT = '"Zen Maru Gothic", "Noto Sans TC", sans-serif';
 
@@ -25,10 +23,16 @@ class LayoutEditor {
   /** 場景建立時呼叫：有同版本的草稿就套用 */
   static applyDraft(cfg) {
     try {
-      const raw = localStorage.getItem(LE_DRAFT_KEY_OF());
+      let raw = localStorage.getItem(LE_DRAFT_KEY_OF());
+      if (!raw) {                                              // 舊的共用草稿（v1）：看裡面的任務是哪一關的，只給那一關用一次
+        const old = localStorage.getItem('sunlight_layout_draft_v1');
+        const m = old && ((JSON.parse(old).cfg.missions || [])[0] || {}).id;
+        const lv = { feet_nap: 'bed-night', sun_nap: 'bed-day', bath_nap: 'bath-night' }[m];
+        if (lv === LE_LEVEL_ID()) { const d = JSON.parse(old); d.level = lv; raw = JSON.stringify(d); localStorage.setItem(LE_DRAFT_KEY_OF(), raw); localStorage.removeItem('sunlight_layout_draft_v1'); }
+      }
       if (!raw) return false;
       const d = JSON.parse(raw);
-      if (d.basedOn !== cfg.version) return false;
+      if (d.basedOn !== cfg.version || d.level !== LE_LEVEL_ID()) return false;   // 只套用同一關存的草稿
       LE_KEYS.forEach(k => { if (d.cfg[k] !== undefined) cfg[k] = d.cfg[k]; });
       return true;
     } catch (e) { return false; }
@@ -250,7 +254,7 @@ class LayoutEditor {
   changed() {
     this.s.rebuildGeometry();
     this.validate();
-    try { localStorage.setItem(LE_DRAFT_KEY_OF(), JSON.stringify({ basedOn: this.cfg.version, savedAt: Date.now(), cfg: JSON.parse(LayoutEditor.cleanJSON(this.cfg, LE_KEYS)) })); } catch (e) {}
+    try { localStorage.setItem(LE_DRAFT_KEY_OF(), JSON.stringify({ basedOn: this.cfg.version, level: LE_LEVEL_ID(), savedAt: Date.now(), cfg: JSON.parse(LayoutEditor.cleanJSON(this.cfg, LE_KEYS)) })); } catch (e) {}
   }
   clearDraft() {
     try { localStorage.removeItem(LE_DRAFT_KEY_OF()); } catch (e) {}
@@ -279,7 +283,7 @@ class LayoutEditor {
       if (a === 'dl') {
         try {
           const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
-          const link = document.createElement('a'); link.href = url; link.download = 'scene_config.json';
+          const link = document.createElement('a'); link.href = url; link.download = 'scene_config_' + LE_LEVEL_ID() + '.json';   // 每一關各自一份
           document.body.appendChild(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
         } catch (err) { e.target.textContent = '無法下載，請用複製'; }
       }
@@ -354,7 +358,7 @@ class LayoutEditor {
     yy += 98;
     this.checkText = add('', yy, 15, '#4a3328', true);
     yy += 112;
-    const btns = [['⇆ 面板換邊（P）', () => this.switchSide()], ['↶ 復原（Ctrl+Z）', () => this.doUndo()], ['⬇ 匯出 scene_config.json', () => this.exportJSON()], ['清除草稿（還原）', () => this.clearDraft()], ['離開編輯（M）', () => this.toggle(false)]];
+    const btns = [['⇆ 面板換邊（P）', () => this.switchSide()], ['↶ 復原（Ctrl+Z）', () => this.doUndo()], ['⬇ 匯出這一關的設定', () => this.exportJSON()], ['清除草稿（還原）', () => this.clearDraft()], ['離開編輯（M）', () => this.toggle(false)]];
     this.btnTexts = btns.map(([label, act]) => { const t = add(label, yy + 6, 18, '#4a3328', true); this.buttons.push({ y: yy, h: 38, act, btn: true }); yy += 46; return t; });
     this.panel.h = yy - y + 10;
   }
