@@ -6,6 +6,7 @@
  *   在多邊形邊上「雙擊」：新增頂點　·　在頂點上「右鍵」：刪除頂點（至少保留 3 個）
  *   按住 Shift 拖曳多邊形內部：整塊移動
  *   觸發範圍圖層：在地板觸發圈裡「雙擊」＝複製一個新圈　·　在圈的中心點「右鍵」＝刪除這個圈（至少保留 1 個）
+ *   落點圖層：在落點上「雙擊」＝在旁邊多一個落點（跳的時候選最近的）　·　落點上「右鍵」＝刪除（至少保留 1 個）
  *   數字鍵切換圖層（圖層照這一關有的平台產生）　·　Ctrl+Z 復原　·　P 面板換邊（面板擋到要編輯的地方時）　·　M／Esc 離開
  *
  *   改動會立即套用到碰撞與任務判定，並自動存成瀏覽器草稿（重新整理也不會不見）。
@@ -183,7 +184,7 @@ class LayoutEditor {
         this.jumpGroups().forEach(g => g.from.forEach(f => out.push({ ...f, grp: g })));
         break;
       case 'targets':
-        this.jumpGroups().forEach(g => g.to.forEach(t => out.push({ type: 'point', obj: t, grp: g })));
+        this.jumpGroups().forEach(g => g.to.forEach(t => out.push({ type: 'point', obj: t, grp: g, ref: g.refs && g.refs.get(t) })));
         break;
     }
     return out;
@@ -200,13 +201,15 @@ class LayoutEditor {
         ...Object.entries(z.approachFrom || {}).map(([k, a]) => ({ type: 'circle', obj: a, rKey: 'radius', center: a, where: name(k) })),
       ];
       const to = [...asList(z.target), ...Object.values(z.targetFrom || {})];
-      if (from.length || to.length) out.push({ label: z.label || z.id, act, from, to });
+      const refs = new Map(asList(z.target).map(t => [t, { holder: z, key: 'target' }]));
+      if (from.length || to.length) out.push({ label: z.label || z.id, act, from, to, refs });
     });
     Object.entries(L).forEach(([k, l]) => {
       Object.entries(l.exitApproach || {}).forEach(([ex, a]) => out.push({ label: `從${name(k)}跳到${name(ex)}`, act: '在這裡起跳',
-        from: [{ type: 'circle', obj: a, rKey: 'radius', center: a, where: name(k) }], to: [].concat(((l.exitTarget || {})[ex]) || (ex === 'floor' ? l.land || [] : [])) }));
+        from: [{ type: 'circle', obj: a, rKey: 'radius', center: a, where: name(k) }], to: [].concat(((l.exitTarget || {})[ex]) || (ex === 'floor' ? l.land || [] : [])),
+        refs: new Map(!(l.exitTarget || {})[ex] && ex === 'floor' ? asList(l.land).map(t => [t, { holder: l, key: 'land' }]) : []) }));
       Object.entries(l.exitTarget || {}).forEach(([ex]) => { if (!(l.exitApproach || {})[ex]) out.push({ label: `從${name(k)}跳到${name(ex)}`, act: '', from: [], to: [l.exitTarget[ex]] }); });
-      if (l.land && !(l.exitApproach || {}).floor) out.push({ label: `從${name(k)}跳回地板`, act: '', from: [], to: asList(l.land) });
+      if (l.land && !(l.exitApproach || {}).floor) out.push({ label: `從${name(k)}跳回地板`, act: '', from: [], to: asList(l.land), refs: new Map(asList(l.land).map(t => [t, { holder: l, key: 'land' }])) });
     });
     out.forEach((g, i) => { g.n = i + 1; });
     return out;
@@ -248,6 +251,16 @@ class LayoutEditor {
       if (hit && hit.sh.type === 'poly' && hit.sh.closed && hit.sh.pts.length > 3) {
         this.snapshot(); hit.sh.pts.splice(hit.i, 1); this.changed();
       }
+      // 落點上右鍵 → 刪除這個落點（至少保留 1 個）
+      if (hit && hit.sh.type === 'point' && hit.sh.grp) {
+        const r = hit.sh.ref, list = r ? [].concat(r.holder[r.key]) : [];
+        if (r && list.length > 1) {
+          this.snapshot(); list.splice(list.indexOf(hit.sh.obj), 1);
+          r.holder[r.key] = list.length === 1 ? list[0] : list; this.changed();
+          this.s.showToast(`已刪除「${hit.sh.grp.label}」的一個落點`);
+        } else this.s.showToast(r ? '至少要保留一個落點' : '這個落點只能有一個（可以拖曳移動）');
+        return;
+      }
       // 地板觸發圈的中心點上右鍵 → 刪除這個圈（同一個家具至少保留 1 個）
       if (hit && hit.sh.zone && !hit.radius) {
         const z = hit.sh.zone, list = [].concat(z.approach);
@@ -264,6 +277,18 @@ class LayoutEditor {
     if (hit && !dbl) { this.snapshot(); this.drag = { h: hit }; return; }
     const polys = this.shapes().filter(s => s.type === 'poly');
     if (dbl) {
+      // 雙擊落點 → 在旁邊多一個落點（跳的時候選離阿光最近的那個）
+      const tp = this.shapes().find(sh => sh.type === 'point' && sh.grp && Math.hypot(sh.obj.x - x, sh.obj.y - y) < 18);
+      if (tp) {
+        const r = tp.ref;
+        if (!r) { this.s.showToast('這個落點只能有一個（可以拖曳移動）'); return; }
+        const list = [].concat(r.holder[r.key]);
+        this.snapshot();
+        list.push({ x: Math.round(tp.obj.x + (tp.obj.x + 40 < 1650 ? 40 : -40)), y: tp.obj.y });
+        r.holder[r.key] = list; this.drag = null; this.changed();
+        this.s.showToast(`「${tp.grp.label}」新增了一個落點（在旁邊），拖到想要的位置；跳的時候會選離阿光最近的落點`);
+        return;
+      }
       // 雙擊地板觸發圈（圈內任何地方）→ 複製一個新的圈，放在旁邊，再拖到想要的位置
       const circ = this.shapes().find(sh => sh.zone && Math.hypot(sh.obj.x - x, sh.obj.y - y) <= sh.obj.radius);
       if (circ) {
@@ -431,7 +456,7 @@ class LayoutEditor {
     let yy = y + 52;
     this.layerTexts = this.layers.map((L, i) => { const t = add(`${i < 9 ? i + 1 : i === 9 ? 0 : '・'}　${L.name}`, yy); this.buttons.push({ y: yy - 6, h: 32, act: () => { this.layer = i; } }); yy += 34; return t; });
     yy += 8;
-    this.help = add('拖曳把手移動　·　拖外圈把手改半徑\n邊線上雙擊＝新增頂點　·　頂點上右鍵＝刪除\nShift＋拖曳內部＝整塊移動\n觸發圈裡雙擊＝複製一個圈　·　圈中心右鍵＝刪除', yy, 15, '#8a7a6e');
+    this.help = add('拖曳把手移動　·　拖外圈把手改半徑\n邊線上雙擊＝新增頂點　·　頂點上右鍵＝刪除\nShift＋拖曳內部＝整塊移動\n觸發圈裡雙擊＝複製一個圈　·　圈中心右鍵＝刪除\n落點上雙擊＝多一個落點　·　落點上右鍵＝刪除', yy, 15, '#8a7a6e');
     yy += 98;
     this.checkText = add('', yy, 15, '#4a3328', true);
     yy += 112;
