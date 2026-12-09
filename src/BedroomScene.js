@@ -522,7 +522,7 @@ class BedroomScene extends Phaser.Scene {
     for (const z of cfg.zones.filter(z => (z.requires || []).includes(lv))) {
       if (!this.inReach((z.approachFrom || {})[lv])) continue;
       if (z.type === 'interact' && !z.repeat && this.props && this.props.isDone(z)) continue;
-      if (z.type === 'interact' && this.bath && z.id !== 'bath_litter' && z.id !== 'bath_faucet' && this.missionMgr.isDone(z.bonus)) continue;   // 已經做過的（筆電闔上了、檯燈倒了）
+      if (z.type === 'interact' && this.bath && !['bath_litter', 'bath_faucet', 'bath_tub'].includes(z.id) && this.missionMgr.isDone(z.bonus)) continue;   // 已經做過的（筆電闔上了、檯燈倒了）
       if (z.type === 'interact' && this.day && (z.requires || []).includes('desk') && (this.kbNap || (this.laptopClosed && z.id !== 'laptop_close'))) continue;
       const target = (z.targetFrom || {})[lv] || z.target;
       if (z.type === 'interact') items.push({ label: z.label, zone: z, kind: 'interact' });
@@ -643,7 +643,9 @@ class BedroomScene extends Phaser.Scene {
     const from = { x: s.x, y: s.y }, to = act.target;
     const dx = to.x - from.x, dy = to.y - from.y, dist = Math.hypot(dx, dy);
     const enter = act.kind === 'enter';
-    const arc = enter ? 16 : (dy < 0 ? 46 + Math.abs(dy) * 0.32 : 30 + dist * 0.06);
+    let arc = enter ? 16 : (dy < 0 ? 46 + Math.abs(dy) * 0.32 : 30 + dist * 0.06);
+    if (this.jumpArcMin) arc = Math.max(arc, this.jumpArcMin(this.level, act.to, from, to));   // 浴室：跳出／跳進貓砂盆、浴缸要越過邊緣
+    this.jumpInfo = { from: this.level, to: act.to, t: 0 };
     const dur = Phaser.Math.Clamp((enter ? 380 : 320) + dist * 0.8, 380, 820);
 
     const dir = Math.abs(dx) > 14 ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down');
@@ -677,6 +679,7 @@ class BedroomScene extends Phaser.Scene {
         const t = tw.getValue();
         const x = Phaser.Math.Linear(from.x, to.x, t), gy = Phaser.Math.Linear(from.y, to.y, t);
         const sc = Phaser.Math.Linear(s0, s1, t);
+        this.jumpInfo.t = t;
         s.setPosition(x, gy - arc * 4 * t * (1 - t)).setScale(sc);
         cat.shadow.setPosition(x, gy - 2).setSize(40 * sc * (1 - 0.35 * Math.sin(Math.PI * t)), 12 * sc);
       },
@@ -688,6 +691,8 @@ class BedroomScene extends Phaser.Scene {
         cat.manual = false;
         cat.frozen = (act.to !== 'floor' && !walkTo) || this.ended;      // 書桌、床、書櫃頂端可以走
         this.busy = false;
+        this.jumpInfo = null;
+        if (this.bath) s.setDepth(s.y);                       // 浴室：落地後照位置排前後（跳的時候暫時拉到前面；不然在浴缸裡會跑到浴巾前面）
         this.onLanded(act);
       },
     });
@@ -774,7 +779,7 @@ class BedroomScene extends Phaser.Scene {
       this.hud.cardParts.forEach(o => o.setVisible(false));   // 任務卡收起來，不擋住書櫃、貓爬架
       this.hud.pillParts.forEach(o => o.setAlpha(0.25));
       this.bubble.setVisible(false); this.ring.setVisible(false);
-      this.bar.setText('✏️ 編輯模式　·　' + (this.editor ? '1–' + this.editor.layers.length : '1–8') + ' 切換圖層　·　Ctrl+Z 復原　·　M 離開');
+      this.bar.setText('✏️ 編輯模式　·　' + (this.editor ? (this.editor.layers.length > 9 ? '1–9、0' : '1–' + this.editor.layers.length) : '1–8') + ' 切換圖層　·　Ctrl+Z 復原　·　M 離開');
       const bw1 = this.bar.width + 56;
       this.barBg.clear().fillStyle(0x3b2620, 0.72).fillRoundedRect(this.VW / 2 - bw1 / 2, this.barY, bw1, 52, 26);
       this.drawDebug([]);

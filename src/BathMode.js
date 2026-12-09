@@ -731,7 +731,7 @@ Object.assign(BedroomScene.prototype, {
         if (!this.textures.exists('sun_roll')) { this.time.delayedCall(1200, done); return true; }
         if (!this.anims.exists('sun_roll'))
           this.anims.create({ key: 'sun_roll', frames: this.anims.generateFrameNumbers('sun_roll', { frames: [2, 0, 1, 0, 2, 3, 4, 3, 2, 0, 1, 0, 2, 3, 4, 3, 2, 5] }), frameRate: 7, repeat: 0 });
-        const r = this.add.sprite(s.x, s.y + (this.tubSink || 0) + 4, 'sun_roll', 2).setOrigin(0.5, 241 / 256).setScale(s.scaleY * 0.79).setDepth(s.depth);
+        const r = this.add.sprite(s.x, s.y + (this.tubSink || 0) + 4, 'sun_roll', 2).setOrigin(0.5, 241 / 256).setScale(s.scaleY * 0.79).setDepth(s.y);   // 照位置排：在浴巾後面
         s.setVisible(false);
         r.play('sun_roll');
         this.time.delayedCall(1300, () => { this.bathNoise(P, s.x, s.y - 90, '咚咚！'); window.SSMAudio && SSMAudio.sfx('land'); });
@@ -818,6 +818,21 @@ Object.assign(BedroomScene.prototype, {
     return false;
   },
 
+  /** 阿光在不在這個容器（貓砂盆、浴缸裡）裡：跳出去的前半段、跳進來的後半段也算（前面的盆子要蓋在他前面） */
+  bathInside(lv) {
+    const J = this.jumpInfo;
+    if (!J) return this.level === lv;
+    return (J.from === lv && J.t < 0.45) || (J.to === lv && J.t > 0.55);
+  },
+  /** 跳出／跳進貓砂盆、浴缸：弧度要高到腳越過盆子邊緣 */
+  jumpArcMin(fromLv, toLv, from, to) {
+    const mx = (from.x + to.x) / 2, my = (from.y + to.y) / 2;
+    let rim = null;
+    if (fromLv === 'litter' || toLv === 'litter') rim = 470;
+    if (fromLv === 'tub_in' || toLv === 'tub_in') rim = bathTubLip(mx) - 14;
+    return rim == null ? 0 : my - rim + 30;
+  },
+
   /** 白天：阿光在不在鏡子照得到的地方；主人照鏡子（或預告）時，那塊地板微微亮起來 */
   updateMirror() {
     const s = this.cat.sprite, o = this.owner;
@@ -870,22 +885,29 @@ Object.assign(BedroomScene.prototype, {
     if (this.bathDay) {
       this.updateMirror();
       // 在浴缸裡：浴缸前面那片蓋在阿光前面（下半身被擋住）；不在浴缸裡就不用
-      const inTub = this.level === 'tub_in', cs = this.cat.sprite;
+      const inTub = this.bathInside('tub_in'), cs = this.cat.sprite;
       if (inTub && !this.tubHinted && !this.missionMgr.isDone('tub')) { this.tubHinted = true; this.showToast('🛁 點兩下浴缸裡面：打滾'); }
-      const want = inTub && !this.busy ? Math.max(0, bathTubLip(cs.x) + 34 - cs.y) : 0;
-      this.tubSink = Phaser.Math.Linear(this.tubSink || 0, want, 0.25);
-      if (this.tubSink < 0.5 && !inTub) this.tubSink = 0;
+      const J = this.jumpInfo;
+      if (J) {                                         // 跳的時候：跳出浴缸時往上浮出來（前半段沉的量變 0）；跳進去的時候先不沉，落地後再慢慢沉下去
+        if (this.tubSink0 == null) this.tubSink0 = J.from === 'tub_in' ? (this.tubSink || 0) : 0;
+        this.tubSink = this.tubSink0 * Math.max(0, 1 - J.t / 0.45);
+      } else {
+        this.tubSink0 = null;
+        const want = this.level === 'tub_in' && !this.busy ? Math.max(0, bathTubLip(cs.x) + 34 - cs.y) : 0;
+        this.tubSink = Phaser.Math.Linear(this.tubSink || 0, want, 0.25);
+        if (this.tubSink < 0.5 && !inTub) this.tubSink = 0;
+      }
       cs.setOrigin(0.5, 1 - this.tubSink / Math.max(1, cs.displayHeight));
       if (inTub) { this.cat.shadow.setVisible(false); this.tubShadowOff = true; } else if (this.tubShadowOff) { this.cat.shadow.setVisible(true); this.tubShadowOff = false; }
-      this.tubFront.setVisible(inTub || this.tubSink > 0);
-      if (inTub || this.tubSink > 0) this.tubFront.setDepth(cs.depth + 0.5);
+      this.tubFront.setVisible(inTub);
+      if (inTub) this.tubFront.setDepth(cs.depth + 0.5);
     }
     if (this.level === 'lap' && !this.ended && !this.busy) {     // 坐在主人腿上：警戒值一直快速往上漲，主人也一直看著
       if (!this.onLap) { this.onLap = true; this.alertSys.bump(10, 'lap'); this.owner.lookNow(); this.showToast('主人：「欸？！你怎麼跑上來了？」'); this.hud.float(s.x, s.y - 140, '咚！', '#fffaf3', 30); }
       this.alertSys.bump(BATH_LAP_PER_SEC * dt / 1000, 'lap');
       if (this.owner.state === 'scroll' || this.owner.state === 'laugh' || this.owner.state === 'pause') this.owner.lookNow();
     } else if (this.level !== 'lap') this.onLap = false;
-    this.litterFront.setVisible(this.level === 'litter');
+    this.litterFront.setVisible(this.bathInside('litter'));
     this.missionMgr.update(dt, { level: this.level, x: s.x, y: s.y, moving: cat.moving, busy: this.busy, alert: this.alertSys });
     if (this.alertSys.failed) this.owner.update(dt);   // 被發現之後警戒值不再更新，主人的「嚇一跳」要自己跑完
     this.alertSys.update(dt, { moving: cat.moving, sneak: this.isSneaking(), onDesk: false, hidden: false, busy: this.busy, masked: this.bathMasked() });

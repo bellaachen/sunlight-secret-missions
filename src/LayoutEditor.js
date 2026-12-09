@@ -67,16 +67,17 @@ class LayoutEditor {
     this.buttons = [];
     // 圖層照這一關的設定產生（2026-12-08）：可以走的平台有哪些就列哪些（臥室：床、書桌、書櫃頂端；浴室：洗手台、浴缸邊緣）
     const C = scene.cfg, walkLvs = Object.entries(C.levels || {}).filter(([k, l]) => k !== 'floor' && l.walk);
+    // 順序：觸發圈、落點放前面（數字鍵 3、4）；平台多的時候 1～9 用完，後面的用 0 或在面板上點（2026-12-09：之前只留 9 個，浴室・白天平台一多，觸發圈、落點兩層被擠掉了）
     this.layers = [
       { kind: 'floor', name: '地板碰撞', color: 0xff5a4a },
       { kind: 'walls', name: '牆線', color: 0x6fe08a },
+      { kind: 'zones', name: '觸發圈（站在這裡起跳／做事）', color: 0x7ff7ff },
+      { kind: 'targets', name: '落點（跳過去落在哪）', color: 0xffe14a },
+      ...(LE_LEVEL_ID() === 'bed-night' && C.ownerMission && C.ownerMission.face ? [{ kind: 'owner', name: '主人的臉與腳邊範圍', color: 0xffd36a }] : []),   // 只有夜晚臥室（主人在床上）
       // 每個平台一個顏色，地圖上也標名字（浴缸邊緣、浴缸裡疊在一起時才分得出來）
       ...walkLvs.map(([k, l], i) => ({ kind: 'level', level: k, name: `${l.label || k}（可走範圍、落地點）`, short: l.label || k,
         color: [0x6fe08a, 0x6fb4ff, 0xffa64d, 0xd78bff, 0xff7fbf, 0x4dd8c8, 0xd4e04d, 0xb8a4ff][i % 8] })),
-      ...(LE_LEVEL_ID() === 'bed-night' && C.ownerMission && C.ownerMission.face ? [{ kind: 'owner', name: '主人的臉與腳邊範圍', color: 0xffd36a }] : []),   // 只有夜晚臥室（主人在床上）
-      { kind: 'zones', name: '觸發範圍（圓圈）', color: 0x7ff7ff },
-      { kind: 'targets', name: '落點', color: 0xffe14a },
-    ].slice(0, 9);
+    ];
     scene.input.mouse && scene.input.mouse.disableContextMenu();
     scene.input.on('pointerdown', p => this.onDown(p));
     scene.input.on('pointermove', p => this.onMove(p));
@@ -87,7 +88,8 @@ class LayoutEditor {
     kb.on('keydown-P', () => { if (this.active) this.switchSide(); });
     kb.on('keydown', e => {
       if (!this.active) return;
-      if (e.key >= '1' && e.key <= String(this.layers.length)) { this.layer = Number(e.key) - 1; e.stopImmediatePropagation && e.stopImmediatePropagation(); }
+      const k = e.key === '0' ? 10 : Number(e.key);
+      if (k >= 1 && k <= Math.min(10, this.layers.length) && /^[0-9]$/.test(e.key)) { this.layer = k - 1; e.stopImmediatePropagation && e.stopImmediatePropagation(); }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') this.doUndo();
     });
     this.buildPanel();
@@ -105,7 +107,47 @@ class LayoutEditor {
     this.s.registry.set('editor', on);
     if (on) { this.s.registry.set('debug', true); this.validate(); }
     this.setPanelVisible(on);
-    if (!on) { this.g.clear(); if (this.coord) this.coord.setVisible(false); if (this.mapLabel) this.mapLabel.setVisible(false); }
+    if (!on) { this.g.clear(); if (this.coord) this.coord.setVisible(false); if (this.mapLabel) this.mapLabel.setVisible(false); (this.tags || []).forEach(t => t.setVisible(false)); }
+  }
+
+  /** 觸發範圍、落點圖層：每組一個編號（圓圈、落點上都標），同一組用線連起來；滑到哪一組，那一組的說明和箭頭就亮起來，其他變淡 */
+  drawJumpGroups(d, L, px, py) {
+    this.tags = this.tags || [];
+    let used = 0;
+    const tag = (x, y, str, col, big) => {
+      let t = this.tags[used++];
+      if (!t) { t = this.s.add.text(0, 0, '', { fontFamily: LE_FONT, fontSize: '15px', color: '#1d1420', fontStyle: '700', padding: { x: 6, y: 3 } }).setOrigin(0.5, 1).setDepth(9906); this.tags.push(t); }
+      t.setText(str).setPosition(x, y).setFontSize(big ? 17 : 14).setBackgroundColor(col).setVisible(true);
+    };
+    const hideRest = () => { for (let i = used; i < this.tags.length; i++) this.tags[i].setVisible(false); };
+    if (L.kind !== 'zones' && L.kind !== 'targets') { hideRest(); return; }
+    const groups = this.jumpGroups(), isZ = L.kind === 'zones';
+    // 滑鼠在哪一組上
+    const hit = g => g.from.some(f => Math.hypot(f.center.x - px, f.center.y - py) < Math.max(18, f.obj[f.rKey])) || g.to.some(t => Math.hypot(t.x - px, t.y - py) < 20);
+    const hot = groups.find(g => (isZ ? g.from : []).some(f => Math.hypot(f.center.x - px, f.center.y - py) < Math.max(18, f.obj[f.rKey])) || (!isZ && g.to.some(t => Math.hypot(t.x - px, t.y - py) < 20))) || groups.find(hit);
+    for (const g of groups) {
+      const on = g === hot, a = hot ? (on ? 1 : 0.18) : 0.5;
+      // 線：觸發圈中心 → 落點
+      g.from.forEach(f => g.to.forEach(t => {
+        d.lineStyle(on ? 3.5 : 2, on ? 0xffffff : 0xffe14a, a).lineBetween(f.center.x, f.center.y, t.x, t.y);
+        if (on) { const ang = Math.atan2(t.y - f.center.y, t.x - f.center.x), k = 16;
+          d.fillStyle(0xffffff, 1).fillTriangle(t.x - Math.cos(ang) * 10, t.y - Math.sin(ang) * 10, t.x - Math.cos(ang - 0.45) * (10 + k), t.y - Math.sin(ang - 0.45) * (10 + k), t.x - Math.cos(ang + 0.45) * (10 + k), t.y - Math.sin(ang + 0.45) * (10 + k)); }
+      }));
+      // 另一個圖層的東西：淡淡畫出來（不能拖），方便對照
+      if (isZ) g.to.forEach(t => { d.fillStyle(0xffe14a, on ? 0.9 : 0.35 * a + 0.1).fillCircle(t.x, t.y, on ? 8 : 5); });
+      else g.from.forEach(f => { d.lineStyle(2, 0x7ff7ff, on ? 0.9 : 0.3 * a + 0.1).strokeCircle(f.center.x, f.center.y, f.obj[f.rKey]); });
+      // 編號：觸發圈上、落點上都標同一個號碼
+      const mine = isZ ? g.from.map(f => ({ x: f.center.x, y: f.center.y - Math.min(f.obj[f.rKey], 40) })) : g.to.map(t => ({ x: t.x, y: t.y - 10 }));
+      mine.forEach(m => tag(m.x, m.y, on ? `${g.n}` : `${g.n}`, on ? '#ffffff' : (isZ ? '#7ff7ff' : '#ffe14a'), on));
+      if (on) {
+        const txt = isZ ? `${g.n}．${g.label}：${g.act || '起跳'}（觸發圈）` : `${g.n}．${g.label}：落在這裡（落點）`;
+        const m = mine[0] || (isZ ? g.to[0] : g.from[0] && g.from[0].center);
+        if (m) tag(m.x, m.y - 30, txt, '#fffaf3', true);
+        if (isZ) g.to.forEach(t => tag(t.x, t.y - 12, `${g.n} 落點`, '#ffe14a'));
+        else g.from.forEach(f => tag(f.center.x, f.center.y - 12, `${g.n} 觸發圈（${f.where}）`, '#7ff7ff'));
+      }
+    }
+    hideRest();
   }
 
   /* ---------- 圖層裡可以編輯的形狀 ---------- */
@@ -138,17 +180,35 @@ class LayoutEditor {
         break;
       }
       case 'zones':
-        c.zones.forEach(z => {
-          asList(z.approach).forEach(a => out.push({ type: 'circle', obj: a, rKey: 'radius', center: a, zone: z }));   // 地板觸發圈：可雙擊複製、右鍵刪除
-          Object.values(z.approachFrom || {}).forEach(a => circle(a));
-        });
-        Object.values(c.levels).forEach(l => Object.values(l.exitApproach || {}).forEach(a => circle(a)));
+        this.jumpGroups().forEach(g => g.from.forEach(f => out.push({ ...f, grp: g })));
         break;
       case 'targets':
-        c.zones.forEach(z => { asList(z.target).forEach(point); Object.values(z.targetFrom || {}).forEach(point); });
-        Object.values(c.levels).forEach(l => { asList(l.land).forEach(point); Object.values(l.exitTarget || {}).forEach(point); });
+        this.jumpGroups().forEach(g => g.to.forEach(t => out.push({ type: 'point', obj: t, grp: g })));
         break;
     }
+    return out;
+  }
+
+  /** 每一組「在哪裡起跳（觸發圈）→ 落在哪裡（落點）」：編號、說明，給觸發範圍、落點兩個圖層配對用 */
+  jumpGroups() {
+    const c = this.cfg, L = c.levels, asList = v => [].concat(v || []), out = [];
+    const name = k => (L[k] || {}).label || k;
+    c.zones.forEach(z => {
+      const act = z.type === 'interact' ? '在這裡做' : '在這裡起跳';
+      const from = [
+        ...asList(z.approach).map(a => ({ type: 'circle', obj: a, rKey: 'radius', center: a, zone: z, where: '地板' })),   // 地板觸發圈：可雙擊複製、右鍵刪除
+        ...Object.entries(z.approachFrom || {}).map(([k, a]) => ({ type: 'circle', obj: a, rKey: 'radius', center: a, where: name(k) })),
+      ];
+      const to = [...asList(z.target), ...Object.values(z.targetFrom || {})];
+      if (from.length || to.length) out.push({ label: z.label || z.id, act, from, to });
+    });
+    Object.entries(L).forEach(([k, l]) => {
+      Object.entries(l.exitApproach || {}).forEach(([ex, a]) => out.push({ label: `從${name(k)}跳到${name(ex)}`, act: '在這裡起跳',
+        from: [{ type: 'circle', obj: a, rKey: 'radius', center: a, where: name(k) }], to: [].concat(((l.exitTarget || {})[ex]) || (ex === 'floor' ? l.land || [] : [])) }));
+      Object.entries(l.exitTarget || {}).forEach(([ex]) => { if (!(l.exitApproach || {})[ex]) out.push({ label: `從${name(k)}跳到${name(ex)}`, act: '', from: [], to: [l.exitTarget[ex]] }); });
+      if (l.land && !(l.exitApproach || {}).floor) out.push({ label: `從${name(k)}跳回地板`, act: '', from: [], to: asList(l.land) });
+    });
+    out.forEach((g, i) => { g.n = i + 1; });
     return out;
   }
 
@@ -369,7 +429,7 @@ class LayoutEditor {
     };
     add('✏️ 編輯模式', y + 14, 22, '#3d2a22', true);
     let yy = y + 52;
-    this.layerTexts = this.layers.map((L, i) => { const t = add(`${i + 1}　${L.name}`, yy); this.buttons.push({ y: yy - 6, h: 32, act: () => { this.layer = i; } }); yy += 34; return t; });
+    this.layerTexts = this.layers.map((L, i) => { const t = add(`${i < 9 ? i + 1 : i === 9 ? 0 : '・'}　${L.name}`, yy); this.buttons.push({ y: yy - 6, h: 32, act: () => { this.layer = i; } }); yy += 34; return t; });
     yy += 8;
     this.help = add('拖曳把手移動　·　拖外圈把手改半徑\n邊線上雙擊＝新增頂點　·　頂點上右鍵＝刪除\nShift＋拖曳內部＝整塊移動\n觸發圈裡雙擊＝複製一個圈　·　圈中心右鍵＝刪除', yy, 15, '#8a7a6e');
     yy += 98;
@@ -415,6 +475,7 @@ class LayoutEditor {
         .setBackgroundColor('#' + L.color.toString(16).padStart(6, '0')).setColor('#1d1420').setVisible(true);
     } else this.mapLabel.setVisible(false);
     const p = this.s.input.activePointer, px = p.worldX, py = p.worldY;
+    this.drawJumpGroups(d, L, px, py);
     for (const h of this.handles()) {
       const hot = Math.hypot(h.x - px, h.y - py) < 16 || (this.drag && this.drag.h && this.drag.h.sh === h.sh && this.drag.h.i === h.i && this.drag.h.radius === h.radius);
       d.fillStyle(hot ? 0xffffff : 0x1d1420, 1).lineStyle(2.5, h.sh.red ? 0xff5a4a : L.color, 1);
