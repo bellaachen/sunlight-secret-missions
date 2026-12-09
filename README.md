@@ -195,7 +195,7 @@ Awake 第 8–10 幀是坐起來的動作，保留原本的位移。
 | `src/Loading.js` | 遊戲啟動、進關卡時的讀取畫面（每關一張圖＋提示） |
 | `src/Audio.js` | 背景音樂、音效（`SSMAudio`），檔案清單在檔案最上面 |
 | `src/DayMode.js` | 臥室・白天；也有共用的警戒值（`DayAlert`）、任務卡（`DayHUD`） |
-| `src/BathMode.js`、`src/BathLayout.js` | 浴室（夜晚、白天）：主人、搗蛋、平台；`BathLayout.js` 是 Bella 在編輯模式調好匯出的浴室・夜晚設定 |
+| `src/BathMode.js`、`src/BathLayout.js`、`src/BathDayLayout.js` | 浴室（夜晚、白天）：主人、搗蛋、平台；兩個 Layout 檔是 Bella 在編輯模式調好匯出的浴室・夜晚／白天設定 |
 | `assets/bathroom/` | 浴室的底圖、主人、道具（`*_day` 是白天版） |
 | `tools/build_roll_sheets.py` | 4 隻貓在浴缸裡打滾的圖（GPT 6 格 → `assets/cats/<貓>_roll.webp`） |
 | `tools/build_bath_v2.py`、`tools/build_bath_day.py` | 浴室・夜晚、白天的主人圖和道具（從 GPT 圖裁切、對齊、調色） |

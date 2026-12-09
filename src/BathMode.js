@@ -110,7 +110,7 @@ const BATH_DAY_MISSION = {
 };
 const ssmBathDay = () => !!(window.SSM_LEVEL && window.SSM_LEVEL.room === 'bath' && window.SSM_LEVEL.time === 'day');
 
-/** 白天：主人站在洗手台左半邊 → 洗手台只剩右半邊能走、沒有水龍頭和主人腿上；浴缸是空的（可以跳進去打滾）；多一個撲腳跟 */
+/** （備用：沒有 src/BathDayLayout.js 時才用）白天：主人站在洗手台左半邊 → 洗手台只剩右半邊能走、沒有水龍頭和主人腿上；浴缸是空的（可以跳進去打滾）；多一個撲腳跟 */
 function ssmBathDayLayout(cfg) {
   cfg.zones = cfg.zones.filter(z => !['lap', 'bath_faucet', 'bath_duck'].includes(z.id));
   delete cfg.levels.lap; delete cfg.platforms.lap;
@@ -203,10 +203,13 @@ function ssmApplyBath() {
   B.images.bedroom_full = day ? 'assets/bathroom/bath_full_day.webp' : 'assets/bathroom/bath_full.webp';
   const cfg = B.config = JSON.parse(JSON.stringify(B.config));
   // 碰撞、平台、觸發範圍、落點：src/BathLayout.js（Bella 在編輯模式調好的）
-  const LAY = JSON.parse(JSON.stringify(BATH_LAYOUT));
+  // 白天：src/BathDayLayout.js（Bella 2026-12-09 匯出的）；沒有那個檔案才用夜晚的設定＋ssmBathDayLayout 改出來
+  const dayLay = day && typeof BATH_DAY_LAYOUT !== 'undefined';
+  const LAY = JSON.parse(JSON.stringify(dayLay ? BATH_DAY_LAYOUT : BATH_LAYOUT));
   cfg.player.spawn = LAY.spawn;
   ['walkArea', 'blockedFloorPolygons', 'levels', 'platforms', 'zones'].forEach(k => { cfg[k] = LAY[k]; });
-  if (day) ssmBathDayLayout(cfg);
+  if (dayLay) cfg.version = (cfg.version || '') + '|bath-day-3';     // 跟 Bella 的編輯草稿同一個版本
+  else if (day) ssmBathDayLayout(cfg);
   cfg.occluders = [];
   cfg.lockedHints = [];
   delete cfg.cup;
