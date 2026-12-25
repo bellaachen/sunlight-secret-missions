@@ -27,7 +27,7 @@ class TapNav {
     scene.input.on('pointerdown', p => { this.down = { x: p.x, y: p.y, sx: scene.cameras.main.scrollX, drag: false }; });
     scene.input.on('pointermove', p => {
       const d = this.down; if (!d || !p.isDown || !scene.portrait) return;
-      if (!d.drag && Math.abs(p.x - d.x) > 14) { d.drag = true; scene.cameras.main.stopFollow(); }
+      if (!d.drag && Math.abs(p.x - d.x) > 14) { d.drag = true; this.refollowAt = 0; scene.cameras.main.stopFollow(); }
       if (d.drag) { const cam = scene.cameras.main; cam.scrollX = d.sx - (p.x - d.x) / cam.zoom; }
     });
     scene.input.on('pointerup', p => { const d = this.down; this.down = null; if (scene.sinkTuning) return; if (d && !d.drag) this.onTap(p); });   // 開發版調水槽的時候不走路
@@ -97,9 +97,13 @@ class TapNav {
       else { g.wait = now + 500; g.move = !(g.toy || g.zone.walkAct); this.lastTap = { key, t: now }; }
     }
     this.path = null; this.stuckT = 0;
-    if (s.portrait) s.cameras.main.startFollow(cat, true, 0.12, 0.12);   // 拖去看別的地方之後，點了就跟回阿光
+    // 拖去看別的地方之後，點了就跟回阿光；但第一下先等 0.5 秒（等第二下），不然鏡頭一動，第二下會點到別的地方
+    if (s.portrait && !s.cameras.main._follow) { if (g && g.dbl) this.refollow(); else this.refollowAt = performance.now() + 500; }
     if (this.goal) this.showMark(this.goal.mx ?? x, this.goal.my ?? y);
   }
+
+  /** 鏡頭跟回阿光 */
+  refollow() { this.refollowAt = 0; this.s.cameras.main.startFollow(this.s.cat.sprite, true, 0.12, 0.12); }
 
   /** 點到的東西是什麼 */
   interpret(x, y) {
@@ -150,6 +154,7 @@ class TapNav {
   update(dt) {
     const s = this.s, cat = s.cat;
     cat.virtualDir = null;
+    if (this.refollowAt && performance.now() > this.refollowAt) this.refollow();
     if (!this.goal || s.busy || s.ended) return;
     const g = this.goal, lv = s.level;
 
