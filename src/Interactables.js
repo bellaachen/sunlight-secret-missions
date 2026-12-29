@@ -136,6 +136,7 @@ class Interactables {
     this.state.laptop = 'c';
     this.swapDesk(240, () => {
       s.hud.float(z.point.x, z.point.y - 20, '啪！', '#fffaf3', 32);
+      if (typeof SSMSynth !== 'undefined') SSMSynth.clack();
       s.cameras.main.shake(110, 0.002);
     });
   }
@@ -168,6 +169,7 @@ class Interactables {
     this.face(t.x);
     this.bump(this.C.gain.toy, 'toy', s.level !== 'bed');
     s.hud.float(t.x, t.y - t.h / 2 - 10, t.id === 'yarn' ? '咕嚕咕嚕～' : '咻～', '#fffaf3', 24);
+    if (typeof SSMSynth !== 'undefined') t.id === 'yarn' ? SSMSynth.roll() : SSMSynth.swish();
     if (!t.moved) {
       t.moved = true;
       if (s.missionMgr.completeBonus('toy_' + t.id)) s.hud.float(c.x, c.y - 120, '✓ 搗蛋成功', '#ffe6a8', 24);

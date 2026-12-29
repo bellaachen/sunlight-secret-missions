@@ -58,7 +58,7 @@ class MissionHUD {
     }
   }
 
-  toggleCard() { this.expandUntil = this.t < this.expandUntil ? 0 : this.t + (this.taskMode ? 8000 : 4000); }
+  toggleCard() { if (typeof SSMSynth !== 'undefined') SSMSynth.tap(); this.expandUntil = this.t < this.expandUntil ? 0 : this.t + (this.taskMode ? 8000 : 4000); }
 
   drawCard(dt, cat, location) {
     if (this.taskMode) return this.drawTaskCard(dt, cat, location);

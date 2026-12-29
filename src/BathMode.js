@@ -682,6 +682,7 @@ Object.assign(BedroomScene.prototype, {
         const first = m.completeBonus('faucet');
         this.waterT = BATH_WATER_MS;
         this.hud.float(334, 300, '嘩啦啦～', '#cfeaff', 30);
+        if (typeof SSMSynth !== 'undefined') SSMSynth.water(BATH_WATER_MS / 1000);
         this.showToast('💧 水聲蓋住腳步聲，趁現在！');
         if (!first) return true;
         return true;
@@ -704,6 +705,7 @@ Object.assign(BedroomScene.prototype, {
       case 'bath_heel': {
         // 蹲低、屁股扭一扭，往主人的腳跟撲過去咬一口，再跳開
         m.completeBonus('heel');
+        if (typeof SSMSynth !== 'undefined') this.time.delayedCall(560, () => SSMSynth.pounce());
         const c = this.cat, x0 = s.x, y0 = s.y, sx = s.scaleX, sy = s.scaleY;
         const hx = BATH_HEEL.x + (x0 < BATH_HEEL.x ? -18 : 18), hy = BATH_HEEL.y + 26;
         this.busy = true; c.frozen = true; c.facingLeft = BATH_HEEL.x < x0;
@@ -767,6 +769,7 @@ Object.assign(BedroomScene.prototype, {
       case 'bath_duck': {
         m.completeBonus('duck');
         const d = this.duck; this.tweens.killTweensOf(d); d.destroy();
+        if (typeof SSMSynth !== 'undefined') SSMSynth.squeak();
         const sp = this.add.circle(BATH_DUCK.x, BATH_DUCK.y - 4, 10, 0xffffff, 0.85).setDepth(BATH_DUCK.y);   // 水花
         this.tweens.add({ targets: sp, scale: 2.6, alpha: 0, duration: 500, onComplete: () => sp.destroy() });
         fly('duck', null, [BATH_DUCK.x - 34, BATH_DUCK.y - 79, 68, 79], { x: 1090, y: 815, arc: 260, depthBias: 0 }, -380, 900, spr => {

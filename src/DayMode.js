@@ -513,6 +513,7 @@ Object.assign(BedroomScene.prototype, {
       this.hud.float(690 + Phaser.Math.Between(-26, 26), 300 - i * 8, Phaser.Utils.Array.GetRandom(junk), '#dff0ff', 22);
     });
     window.SSMAudio && SSMAudio.sfx('land', 0.5);
+    if (typeof SSMSynth !== 'undefined') SSMSynth.keys();
     this.alertSys.bump(window.SSM_DEV ? 5 : 14, 'keyboard');
     // 連續踩（3 秒內第二次）主人才會回頭
     const now = this.time.now, again = now - (this.kbLast || -9e9) < 3000; this.kbLast = now;
@@ -541,6 +542,7 @@ Object.assign(BedroomScene.prototype, {
     this.laptopClosed = true;                       // 主人圖層換成「筆電闔上」的版本（dayowner_closed）
     this.cat.facingLeft = false;
     this.hud.float(690, 320, '啪！', '#fffaf3', 32);
+    if (typeof SSMSynth !== 'undefined') SSMSynth.clack();
     this.cameras.main.shake(110, 0.002);
     this.alertSys.bump(20, 'laptop');
     this.owner.lookNow();

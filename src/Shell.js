@@ -619,11 +619,13 @@ body.ssm-shell-open{overflow:hidden}
     // 點地圖上的房間＝點下面的房間卡（一樣會亮黃框；還在製作中的就提示）
     const poly = e.target.closest && e.target.closest('polygon[data-r]');
     if (poly && root.contains(poly)) {
+      if (window.SSMSynth) SSMSynth.tap();
       const r = ROOMS.find(x => x.id === poly.dataset.r); if (!r) return;
       if (!r[S.time]) { buzz(30); return toast(`${r.name}還在製作中，敬請期待`); }
       S.room = r.id; save(); return renderLevels();
     }
     const t = e.target.closest('button, [data-act]'); if (!t || !root.contains(t)) return;
+    if (window.SSMSynth && !t.dataset.cat && !t.disabled) SSMSynth.tap();   // 按鈕的小音效（選貓本來就會喵）
     if (t.matches('[data-back]')) return goBack();
     if (t.dataset.cat) { if (t.dataset.cat !== pickedCat) meow(t.dataset.cat); pickedCat = t.dataset.cat; return renderCats(); }
     if (t.dataset.time) { S.time = t.dataset.time; save(); return renderLevels(); }
@@ -762,6 +764,7 @@ body.ssm-shell-open{overflow:hidden}
       let k = 0;
       CONDS.forEach((cd, i) => { if (!cd.ok(G)) return; const idx = k++; setTimeout(() => {
         const st = $$('.stars span', card)[idx]; if (st) st.classList.add('on');
+        if (window.SSMSynth) SSMSynth.star(idx);
         const row = $(`.ck[data-i="${i}"]`, card); if (row) { $('.ckb', row).classList.add('on'); $('.cks', row).style.opacity = 1; }
       }, 350 + idx * 260); });
     }
@@ -788,7 +791,7 @@ body.ssm-shell-open{overflow:hidden}
     $('#ssm-scrim', root).addEventListener('click', () => closeSheet());
     const pb = document.createElement('button');
     pb.id = 'ssm-pause'; pb.type = 'button'; pb.setAttribute('aria-label', '暫停與調整'); pb.innerHTML = TUNE;
-    pb.addEventListener('click', pauseSheet);
+    pb.addEventListener('click', () => { if (window.SSMSynth) SSMSynth.tap(); pauseSheet(); });
     document.body.appendChild(pb);
     addEventListener('resize', fit); fit();
     hookHud();

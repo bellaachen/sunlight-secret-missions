@@ -215,6 +215,7 @@ class BedroomScene extends Phaser.Scene {
     // 房間互動（筆電、檯燈、玩具）：要在任務建立前加入加分項目
     this.props = typeof Interactables !== 'undefined' && window.SUNLIGHT_INTERACT_INLINE ? new Interactables(this) : null;
     this.setupMission();
+    this.juice = typeof SSMJuice !== 'undefined' ? new SSMJuice(this) : null;   // 手感：音效、搗蛋成功的回饋、卡住提示（src/Juice.js）
     this.refreshStatus();
     if (!this.play && !this.touch && typeof LayoutEditor !== 'undefined') this.editor = new LayoutEditor(this);
     // 電腦版也可以用滑鼠「點哪走哪」（鍵盤照舊可以用）；公開版沒載入 TapNav.js 就不會有
@@ -746,6 +747,7 @@ class BedroomScene extends Phaser.Scene {
 
   setSneak(on) {
     this.sneakOn = on;
+    if (typeof SSMSynth !== 'undefined') SSMSynth.toggle(on);
     if (this.tapNav) this.tapNav.drawButton(); else this.sneakChip.setVisible(on);
     this.showToast(on ? '潛行：開（走得慢、比較安靜）' : '潛行：關');
   }
@@ -799,6 +801,7 @@ class BedroomScene extends Phaser.Scene {
     cat.speedMul = sneak ? 0.45 : 1;
     cat.update(dt);
     if (this.props) this.props.update(dt);
+    if (this.juice) this.juice.update(dt);
     if (!this.busy) s.anims.timeScale = sneak && cat.moving ? 0.6 : 1;
     if (this.level === 'pet_bed' || this.level === 'tower_1') cat.shadow.setVisible(false);
     this.updateMission(dt);
