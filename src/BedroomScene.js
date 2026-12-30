@@ -215,7 +215,9 @@ class BedroomScene extends Phaser.Scene {
     // 房間互動（筆電、檯燈、玩具）：要在任務建立前加入加分項目
     this.props = typeof Interactables !== 'undefined' && window.SUNLIGHT_INTERACT_INLINE ? new Interactables(this) : null;
     this.setupMission();
-    this.juice = typeof SSMJuice !== 'undefined' ? new SSMJuice(this) : null;   // 手感：音效、搗蛋成功的回饋、卡住提示（src/Juice.js）
+    this.juice = typeof SSMJuice !== 'undefined' ? new SSMJuice(this) : null;
+    // 點兩下東西會說話（src/Flavor.js）：目前只有夜晚臥室
+    this.flavor = typeof SSMFlavor !== 'undefined' && !this.day && !this.bath ? new SSMFlavor(this, FLAVOR.night) : null;   // 手感：音效、搗蛋成功的回饋、卡住提示（src/Juice.js）
     this.refreshStatus();
     if (!this.play && !this.touch && typeof LayoutEditor !== 'undefined') this.editor = new LayoutEditor(this);
     // 電腦版也可以用滑鼠「點哪走哪」（鍵盤照舊可以用）；公開版沒載入 TapNav.js 就不會有
@@ -614,7 +616,8 @@ class BedroomScene extends Phaser.Scene {
     const m = this.missionMgr;
     if (!m.requestNap || !m.taskGoal || this.busy || this.ended) return;
     const s = this.cat.sprite, r = m.requestNap(this.level, s.x, s.y);
-    if (r === 'spot') this.showToast(this.bath ? '要在踏墊上才睡得著' : this.day ? '這裡睡不著……找個暖暖的、舒服的地方' : '要在主人腳邊才睡得著');
+    // 夜晚臥室：點兩下是看看東西（Flavor），不在腳邊就不跳「要在主人腳邊才睡得著」
+    if (r === 'spot' && !this.flavor) this.showToast(this.bath ? '要在踏墊上才睡得著' : this.day ? '這裡睡不著……找個暖暖的、舒服的地方' : '要在主人腳邊才睡得著');
   }
 
   lockedHint() {

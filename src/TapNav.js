@@ -85,6 +85,12 @@ class TapNav {
     if (!key && g) {
       const now = performance.now(), L = this.lastTap, onCat = Phaser.Geom.Rectangle.Contains(b, x, y);
       if (L && L.walk && now - L.t < 500 && Math.hypot(x - L.x, y - L.y) < 60) { g.dbl = true; g.nap = true; this.lastTap = null;
+        // 點兩下房間裡的東西：那個東西說一句話（夜晚臥室）。能睡的地方照舊是睡覺
+        const ob = s.flavor && s.flavor.at(x, y);
+        if (ob) {
+          const napHere = ob.self ? s.napSpotAt(s.level, cat.x, cat.y) : (g.type === 'walk' && s.napSpotAt(g.level, g.x, g.y));
+          if (!napHere) { this.stop(); this.refollowAt = 0; s.flavor.show(ob); return; }   // 鏡頭留在玩家正在看的地方
+        }
         // 點在阿光身上：就地睡；但點的地方本身就是能睡的地方（例：阿光站在主人腳邊旁），走過去再睡
         if ((onCat || L.onCat) && !(g.type === 'walk' && s.napSpotAt(g.level, g.x, g.y) && Math.hypot(g.x - s.cat.sprite.x, g.y - s.cat.sprite.y) > 20)) { this.goal = null; s.requestNap(); return; }
         this.goal = g; }
@@ -265,7 +271,8 @@ class TapNav {
     if (Math.hypot(tx - c.x, ty - c.y) <= tol) { if (final) this.stop(); this.path = null; return; }
     if (!this.path || this.path.goal.x !== tx || this.path.goal.y !== ty) {
       const pts = this.findPath(c.x, c.y, tx, ty);
-      if (!pts) { this.stop(); s.showToast('走不過去'); return; }
+      // 走不過去：等一下再說（如果其實是點兩下看東西，就不用說）
+      if (!pts) { this.stop(); const t0 = performance.now(); s.time.delayedCall(520, () => { if (!(s.flavor && s.flavor.shownAt > t0)) s.showToast('走不過去'); }); return; }
       this.path = { pts, goal: { x: tx, y: ty }, i: 0 };
     }
     const P = this.path;

@@ -194,6 +194,7 @@ Awake 第 8–10 幀是坐起來的動作，保留原本的位移。
 | `src/Shell.js` | 標題、選貓、選關、關卡清單（`LEVELS`、`ROOMS`）、失敗卡、存檔 |
 | `src/Loading.js` | 遊戲啟動、進關卡時的讀取畫面（每關一張圖＋提示） |
 | `src/Audio.js` | 背景音樂、音效（`SSMAudio`），檔案清單在檔案最上面 |
+| `src/Flavor.js` | 點兩下房間裡的東西會說一句話（`FLAVOR` 是每一關的東西和台詞，目前只有夜晚臥室） |
 | `src/Juice.js` | 手感：合成的小音效（`SSMSynth`）、搗蛋成功的肉球和星星、做滿 5 件的橫幅、卡住時的發光提示（`SSMJuice`） |
 | `src/DayMode.js` | 臥室・白天；也有共用的警戒值（`DayAlert`）、任務卡（`DayHUD`） |
 | `src/BathMode.js`、`src/BathLayout.js`、`src/BathDayLayout.js` | 浴室（夜晚、白天）：主人、搗蛋、平台；兩個 Layout 檔是 Bella 在編輯模式調好匯出的浴室・夜晚／白天設定 |
